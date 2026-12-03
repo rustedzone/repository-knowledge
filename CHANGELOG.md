@@ -4,6 +4,19 @@ All notable changes follow Keep a Changelog. Versions follow Semantic Versioning
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-04
+
+### Added
+
+- Installed POSIX sh and PowerShell batch SHA-256 helpers for updating reviewed semantic coverage citations during ordinary code changes without a local toolkit binary.
+- Diff-scoped `coverage-impact` validation for committed base/head trees in GitHub and GitLab CI, with separate JSON artifacts and optional `off`, `advisory`, or `changed` enforcement.
+- Agent prompts for deciding when a bounded documentation reconciliation is sufficient and when a full semantic rescan is needed.
+
+### Changed
+
+- The `changed` coverage mode blocks missing reports and missing or stale affected citations while leaving old, untouched citations outside the diff-scoped gate. The default remains `off` for existing installations.
+- Toolkit-managed hash helpers are excluded from documentation-impact classification. The separate full coverage check remains advisory.
+
 ## [0.12.0] - 2026-11-28
 
 ### Added

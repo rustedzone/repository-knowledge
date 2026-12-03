@@ -12,6 +12,7 @@
   },
   "capabilities": [],
   "ci": {
-    "enforcement": "advisory"
+    "enforcement": "advisory",
+    "coverage_enforcement": "off"
   }
 }

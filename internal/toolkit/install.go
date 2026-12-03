@@ -281,6 +281,9 @@ func installEmbeddedManagedFiles(target string, adapters []string) ([]string, er
 			return nil, fmt.Errorf("enumerate embedded %s assets: %w", directory, err)
 		}
 	}
+	for _, name := range []string{"coverage-hashes.sh", "coverage-hashes.ps1"} {
+		assets[".repo-knowledge/tools/"+name] = "internal/toolkit/scripts/" + name
+	}
 	usesAgentsSkill := contains(adapters, agentCodex) || contains(adapters, agentAntigravityIDE)
 	usesClaudeSkill := contains(adapters, agentClaudeCode)
 	usesCursorSkill := contains(adapters, agentCursor)

@@ -152,6 +152,21 @@ func dispatch(arguments []string, stdin io.Reader, stderr io.Writer) (commandOut
 		}
 		value, err := toolkit.StampCoverage(*target)
 		return commandOutcome{value: value, json: *jsonOutput}, err
+	case "coverage-impact":
+		flags := newFlagSet(command, stderr)
+		target := flags.String("target", ".", "repository root")
+		base := flags.String("base", "", "base Git object ID")
+		head := flags.String("head", "", "head Git object ID")
+		jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
+		if err := flags.Parse(args); err != nil {
+			return commandOutcome{json: *jsonOutput}, err
+		}
+		value, err := toolkit.CoverageImpact(*target, *base, *head)
+		exitCode := 0
+		if value.Status == "fail" {
+			exitCode = 1
+		}
+		return commandOutcome{value: value, exitCode: exitCode, json: *jsonOutput}, err
 	case "hook-context":
 		flags := newFlagSet(command, stderr)
 		target := flags.String("target", ".", "repository path or a path nested below it")
@@ -322,6 +337,12 @@ func summarize(command string, value any) string {
 		return strings.Join(lines, "\n")
 	case toolkit.CoverageStampResult:
 		return fmt.Sprintf("stamped %d evidence files in %s; inspect the evidence before claiming a trace is current", result.Stamped, result.Path)
+	case toolkit.CoverageImpactResult:
+		lines := []string{fmt.Sprintf("coverage impact: %s (%s)", result.Status, result.Enforcement)}
+		for _, finding := range result.Findings {
+			lines = append(lines, fmt.Sprintf("- %s: %s (%s, %s): %s; expected=%s", finding.ID, finding.Path, finding.Unit, finding.Kind, finding.Message, finding.Expected))
+		}
+		return strings.Join(lines, "\n")
 	case toolkit.DoctorReport:
 		lines := []string{"doctor: " + result.Status}
 		for _, check := range result.Checks {
@@ -376,5 +397,5 @@ func summarize(command string, value any) string {
 func printUsage(output io.Writer) {
 	name := filepath.Base(os.Args[0])
 	fmt.Fprintf(output, "Usage: %s <command> [options]\n\n", name)
-	fmt.Fprintln(output, "Commands: install, update, scan, coverage-check, coverage-stamp, doctor, audit, rebuild, impact, acknowledge, validate-doc-impact, hook-context, preflight-activate, preflight-gate, evidence-run, evidence-report, version")
+	fmt.Fprintln(output, "Commands: install, update, scan, coverage-check, coverage-stamp, coverage-impact, doctor, audit, rebuild, impact, acknowledge, validate-doc-impact, hook-context, preflight-activate, preflight-gate, evidence-run, evidence-report, version")
 }

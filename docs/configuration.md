@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `.repo-knowledge/policy/*` | Toolkit | Installed shared policy and defaults. |
 | `.repo-knowledge/schemas/*` | Toolkit | Installed JSON Schema interfaces. |
+| `.repo-knowledge/tools/coverage-hashes.sh`, `.ps1` | Toolkit | Read-only batch SHA-256 helpers for reviewed coverage citations; installed and updated with the toolkit. |
 | `.agents/skills/repository-knowledge/*` | Toolkit | Shared Codex and Antigravity IDE skill. |
 | `.claude/skills/repository-knowledge/*` | Toolkit | Claude Code skill. |
 | `.cursor/skills/repository-knowledge/*` | Toolkit | Cursor skill. |
@@ -34,7 +35,9 @@ Toolkit-managed adapter rules and skills are excluded from structural scan inven
 
 The generated inventory is an optional structural appendix. Semantic guides, `docs/index.md`, and capability routes are consumer-owned knowledge maintained by agents and humans after evidence inspection. An empty `capabilities` list causes `audit` to report `no-knowledge-routes`.
 
-An explicit semantic rescan may add `.repo-knowledge/semantic-coverage.json`. `coverage-check` validates its structure, paths, and cited file digests; it does not judge the truth of a trace or detect every missing capability. The report is loaded on demand, not injected into preflight. A missing report is `not_assessed` and does not alter `audit`, `doctor`, or CI results. The report is ignored by documentation-impact classification so it cannot stand in for a guide change.
+An explicit semantic rescan may add `.repo-knowledge/semantic-coverage.json`. `coverage-check` validates its structure, paths, and cited file digests; it does not judge the truth of a trace or detect every missing capability. The report is loaded on demand, not injected into preflight. A missing report does not alter `audit` or `doctor`; CI treats it according to `ci.coverage_enforcement` below. The report is ignored by documentation-impact classification so it cannot stand in for a guide change.
+
+`ci.coverage_enforcement` controls the separate diff-scoped coverage check. `off` is the default for existing installations. `advisory` publishes findings without blocking; if the report is absent, the result is `not_assessed`. `changed` fails when the report is absent or an affected citation points to a missing or stale file. It does not fail on old, untouched stale citations. Added material files without citations produce advisory findings in either active mode. This setting is independent of `ci.enforcement`, which controls documentation impact. Set it in `.repo-knowledge/repository.json` and update CI to a release containing `coverage-impact` together.
 
 ## Per-agent preflight modes
 

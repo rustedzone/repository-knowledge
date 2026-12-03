@@ -109,6 +109,7 @@ jobs:
           REPO_KNOWLEDGE_BINARY: ${{ steps.toolkit.outputs.binary }}
           REPO_KNOWLEDGE_TARGET: ${{ github.workspace }}
           REPO_KNOWLEDGE_OUTPUT: ${{ runner.temp }}/repository-knowledge-impact.json
+          REPO_KNOWLEDGE_COVERAGE_IMPACT_OUTPUT: ${{ runner.temp }}/repository-knowledge-coverage-impact.json
           REPO_KNOWLEDGE_ENFORCEMENT: ${{ inputs.enforcement }}
           REPO_KNOWLEDGE_BASE_SHA: ${{ inputs.base-sha || github.event.pull_request.base.sha || github.event.before }}
           REPO_KNOWLEDGE_HEAD_SHA: ${{ inputs.head-sha || github.event.pull_request.head.sha || github.sha }}
@@ -120,6 +121,15 @@ jobs:
         with:
           name: repository-knowledge-impact
           path: ${{ runner.temp }}/repository-knowledge-impact.json
+          if-no-files-found: warn
+          retention-days: ${{ inputs.retention-days }}
+
+      - name: Upload changed semantic coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: repository-knowledge-coverage-impact
+          path: ${{ runner.temp }}/repository-knowledge-coverage-impact.json
           if-no-files-found: warn
           retention-days: ${{ inputs.retention-days }}
 

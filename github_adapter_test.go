@@ -43,6 +43,7 @@ func TestGitHubAdapterValidatesCommittedRange(t *testing.T) {
 
 	adapter := filepath.Join(root, "adapters", "github", "documentation-check.sh")
 	advisoryOutput := filepath.Join(t.TempDir(), "advisory.json")
+	coverageImpactOutput := filepath.Join(t.TempDir(), "coverage-impact.json")
 	environment := []string{
 		"REPO_KNOWLEDGE_BINARY=" + binary,
 		"REPO_KNOWLEDGE_TARGET=" + target,
@@ -50,8 +51,20 @@ func TestGitHubAdapterValidatesCommittedRange(t *testing.T) {
 		"REPO_KNOWLEDGE_ENFORCEMENT=advisory",
 		"REPO_KNOWLEDGE_BASE_SHA=" + base,
 		"REPO_KNOWLEDGE_HEAD_SHA=" + head,
+		"REPO_KNOWLEDGE_COVERAGE_IMPACT_OUTPUT=" + coverageImpactOutput,
 	}
 	runGitHubAdapterCommand(t, root, environment, "sh", adapter)
+	coverageBytes, err := os.ReadFile(coverageImpactOutput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var coverageImpact struct {
+		Status      string `json:"status"`
+		Enforcement string `json:"enforcement"`
+	}
+	if err := json.Unmarshal(coverageBytes, &coverageImpact); err != nil || coverageImpact.Status != "skipped" || coverageImpact.Enforcement != "off" {
+		t.Fatalf("coverage impact report = %+v, err=%v", coverageImpact, err)
+	}
 	report := readGitHubAdapterReport(t, advisoryOutput)
 	if report.Status != "advisory" || report.Enforcement != "advisory" || report.Base != base || report.Head != head {
 		t.Fatalf("advisory report = %+v", report)
@@ -81,6 +94,36 @@ func TestGitHubAdapterValidatesCommittedRange(t *testing.T) {
 	report = readGitHubAdapterReport(t, acknowledgmentOutput)
 	if report.Status != "fail" || report.Enforcement != "acknowledgment" {
 		t.Fatalf("acknowledgment report = %+v", report)
+	}
+	configPath := filepath.Join(target, ".repo-knowledge", "repository.json")
+	configBytes, err := os.ReadFile(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updatedConfig := strings.Replace(string(configBytes), `"coverage_enforcement": "off"`, `"coverage_enforcement": "changed"`, 1)
+	if updatedConfig == string(configBytes) {
+		t.Fatal("installed config lacks coverage enforcement default")
+	}
+	if err := os.WriteFile(configPath, []byte(updatedConfig), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runGitHubAdapterCommand(t, target, nil, "git", "add", ".")
+	runGitHubAdapterCommand(t, target, nil, "git", "commit", "-q", "-m", "require coverage report")
+	environment[3] = "REPO_KNOWLEDGE_ENFORCEMENT=advisory"
+	environment[5] = "REPO_KNOWLEDGE_HEAD_SHA=" + strings.TrimSpace(runGitHubAdapterCommand(t, target, nil, "git", "rev-parse", "HEAD"))
+	command = exec.Command("sh", adapter)
+	command.Dir = root
+	command.Env = append(os.Environ(), environment...)
+	output, err = command.CombinedOutput()
+	if !errors.As(err, &exitError) || exitError.ExitCode() != 1 {
+		t.Fatalf("coverage enforcement adapter error = %v, output = %s", err, output)
+	}
+	coverageBytes, err = os.ReadFile(coverageImpactOutput)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(coverageBytes, &coverageImpact); err != nil || coverageImpact.Status != "fail" || coverageImpact.Enforcement != "changed" {
+		t.Fatalf("enforced coverage impact report = %+v, err=%v", coverageImpact, err)
 	}
 }
 

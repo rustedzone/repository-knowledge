@@ -37,7 +37,10 @@
     "ci": {
       "type": "object",
       "required": ["enforcement"],
-      "properties": {"enforcement": {"enum": ["advisory", "acknowledgment", "enforced"]}}
+      "properties": {
+        "enforcement": {"enum": ["advisory", "acknowledgment", "enforced"]},
+        "coverage_enforcement": {"enum": ["off", "advisory", "changed"]}
+      }
     }
   },
   "additionalProperties": true

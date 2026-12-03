@@ -12,6 +12,8 @@ This runs all Go tests, `go vet`, and `gofmt` verification. To build every relea
 make release
 ```
 
+The coverage-impact regression uses committed Git base/head fixtures. It covers changed evidence, new citations, renamed cited files, missing reports, untouched baseline drift, advisory mode, and installed batch hash helpers. For a manual CI smoke test, set `ci.coverage_enforcement` to `changed` in a disposable installed repository, commit a cited source edit without updating its coverage digest, and run `repo-knowledge coverage-impact --target <repo> --base <base-sha> --head <head-sha> --json`; expect exit 1. Review the source, update the affected row using the installed hash helper, commit, and expect exit 0. The optional full `coverage-check` remains a separate advisory job.
+
 GitHub CI treats the declared minimum and the release toolchain as separate compatibility targets. Go 1.22.0 and Go 1.25.14 each run `make check` and build both `repo-knowledge` and `repo-knowledge-eval`; race-enabled tests run once on Go 1.25.14. To reproduce the minimum-version checks with Go's toolchain selection:
 
 ```bash

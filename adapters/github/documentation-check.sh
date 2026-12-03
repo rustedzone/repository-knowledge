@@ -10,6 +10,7 @@ fail() {
 binary=${REPO_KNOWLEDGE_BINARY:-}
 target=${REPO_KNOWLEDGE_TARGET:-${GITHUB_WORKSPACE:-}}
 output=${REPO_KNOWLEDGE_OUTPUT:-${RUNNER_TEMP:-/tmp}/repository-knowledge-impact.json}
+coverage_output=${REPO_KNOWLEDGE_COVERAGE_IMPACT_OUTPUT:-${RUNNER_TEMP:-/tmp}/repository-knowledge-coverage-impact.json}
 mode=${REPO_KNOWLEDGE_ENFORCEMENT:-advisory}
 base=${REPO_KNOWLEDGE_BASE_SHA:-}
 head=${REPO_KNOWLEDGE_HEAD_SHA:-${GITHUB_SHA:-}}
@@ -52,6 +53,7 @@ ensure_tree() {
 ensure_tree "$base"
 ensure_tree "$head"
 mkdir -p "$(dirname "$output")"
+mkdir -p "$(dirname "$coverage_output")"
 
 set +e
 "$binary" validate-doc-impact \
@@ -65,4 +67,19 @@ set -e
 
 [ -s "$output" ] || fail "validator produced no JSON report"
 cat "$output"
-exit "$validation_status"
+
+set +e
+"$binary" coverage-impact \
+  --target "$target" \
+  --base "$base" \
+  --head "$head" \
+  --json > "$coverage_output"
+coverage_status=$?
+set -e
+
+[ -s "$coverage_output" ] || fail "coverage impact validator produced no JSON report"
+cat "$coverage_output"
+if [ "$validation_status" -ne 0 ]; then
+  exit "$validation_status"
+fi
+exit "$coverage_status"

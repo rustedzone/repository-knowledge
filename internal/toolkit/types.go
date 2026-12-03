@@ -83,7 +83,8 @@ type RepositoryConfig struct {
 	} `json:"documentation"`
 	Capabilities []Capability `json:"capabilities"`
 	CI           struct {
-		Enforcement string `json:"enforcement"`
+		Enforcement         string `json:"enforcement"`
+		CoverageEnforcement string `json:"coverage_enforcement,omitempty"`
 	} `json:"ci"`
 }
 

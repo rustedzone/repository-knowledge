@@ -29,9 +29,19 @@ Write `.repo-knowledge/semantic-coverage.json` with schema version `1.0`:
 
 Use `full` only after accounting for every material capability and artifact lifecycle. A `full` report may contain `partial` rows with explicit gaps, but no `unassessed` rows. For a bounded change or incomplete rescan, use `partial`; do not silently carry old rows forward as newly reviewed. A `traced` row needs a named trace, a guide, and at least one exact source or test file plus symbol or locator. A `partial` row needs a specific gap. A `unassessed` row is allowed only in a partial report.
 
-After inspecting the cited files, run `repo-knowledge coverage-stamp` to fill missing SHA-256 digests, then `repo-knowledge coverage-check`. Stamping refuses to replace a stale digest. Reinspect changed evidence and explicitly clear its old `sha256` before stamping the revised row. Stamping is a mechanical snapshot, not proof that the agent understood the files. The checker validates format, safe and existing paths, declared capability presence in a full report, and evidence-content freshness. It does not validate the named symbol, guide anchor, flow semantics, or completeness of the agent's capability inventory. Review those manually against the guides and source. A missing report means `not_assessed`, not failure.
+After inspecting the cited files, calculate their hashes in one call with the installed helper:
+
+```sh
+sh .repo-knowledge/tools/coverage-hashes.sh internal/example/handler.go internal/example/handler_test.go
+```
+
+On Windows, run `.repo-knowledge/tools/coverage-hashes.ps1` with the same repository-relative file arguments in PowerShell. Both helpers print `path<TAB>sha256` lines and never edit the report. Select only files actually reviewed, apply the returned hashes to the corresponding evidence and inspected-gap rows, and reconcile each affected trace, guide, and gap before claiming coverage. Avoid treating a fresh hash as proof that the cited behavior was understood. The helpers need Git and a platform SHA-256 command (`sha256sum` or `shasum` on Unix; `Get-FileHash` on PowerShell), but no local `repo-knowledge` binary.
+
+For an explicit full assessment when the binary is available, `repo-knowledge coverage-stamp` can still fill missing digests after review, followed by `repo-knowledge coverage-check`. Stamping refuses to replace a stale digest. The full checker validates format, safe and existing paths, declared capability presence in a full report, and evidence-content freshness. Neither it nor the new CI impact check validates the named symbol, guide anchor, flow semantics, or completeness of the agent's capability inventory. Review those manually against guides and source.
 
 For ordinary source changes, inspect and update only affected report rows when their trace, evidence, or gap changed. Keep untouched rows as prior assessments. An existing `full` report can retain that scope only when no material unit was added and the untouched evidence remains current; a targeted pass is not itself a full rescan. If no report exists, do not create one merely to finish a routine code change. The report is ignored by documentation-impact classification: a report-only edit does not replace a guide update or a supported no-impact acknowledgment. Preflight does not inject the report; read it on demand.
+
+CI runs `coverage-impact` against the committed base and head when `ci.coverage_enforcement` is `advisory` or `changed`. It checks the current digest of every changed cited file and every new or edited citation; a deleted or renamed cited path must be reconciled. It reports an added uncited material file as advisory. `changed` blocks stale or missing affected citations and requires an existing report; `advisory` reports those findings without blocking. `off` is the compatibility default. Unchanged baseline citations are outside this diff-scoped gate, so use the full `coverage-check` when a repository-wide mechanical audit is required. A missing report stays `not_assessed` in advisory mode.
 
 ## When to request a full rescan
 

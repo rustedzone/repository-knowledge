@@ -169,6 +169,8 @@ repo-knowledge rebuild --target /path/to/service-repository
 Use repository-knowledge to generate comprehensive, human-readable documentation for this entire repository. Cover every applicable repository profile and material domain, feature, interface, data model, integration, and operational surface. Do not stop after scan, rebuild, or a shallow overview.
 ```
 
+After a material change, use the [agent prompt for deciding rescan scope](../skills/repository-knowledge/references/semantic-coverage.md#copy-paste-prompts-for-an-installed-agent). The same reference has a prompt for explicitly requesting a full semantic baseline. A bounded change needs only affected guide and coverage updates; an absent coverage report during routine work does not itself require a full rescan.
+
 Review `.repo-knowledge/rebuild-proposal.md`. If the optional structural appendix is useful, apply it with:
 
 ```bash
@@ -195,6 +197,8 @@ repo-knowledge update \
 When `--agent` and `--all-agents` are omitted, `update` keeps the adapter selection recorded by the existing installation. Supply one or more `--agent` options to select a subset, or `--all-agents` to switch the installation to every currently supported adapter. Unmodified obsolete toolkit-managed adapter files are removed, modified obsolete files are preserved and reported, and consumer-owned instructions remain untouched.
 
 The new binary contains its own templates, policy, schemas, and skills, so no central source checkout is required. Run `doctor`, `scan`, and `audit` after updating. Change any GitHub reusable-workflow tag, `toolkit-version`, GitLab include ref, and GitLab package version in the same merge request.
+
+Installation also adds `.repo-knowledge/tools/coverage-hashes.sh` and `.repo-knowledge/tools/coverage-hashes.ps1`. During ordinary code changes an agent can inspect affected files, run the appropriate helper with explicit repository-relative paths, and edit affected coverage rows without a local `repo-knowledge` binary. Existing observational hooks may attempt `hook-context` when the binary is missing; the installed rule and skill still provide manual routing. Strict preflight and CLI operations still need the binary on that host.
 
 ## GitHub Actions CI
 
@@ -231,6 +235,7 @@ The reusable workflow:
 - verifies `SHA256SUMS`, the binary's reported version, and GitHub artifact attestations;
 - pins its GitHub-owned checkout and artifact-upload dependencies to full commit SHAs;
 - uploads `repository-knowledge-impact.json` for 14 days, including when acknowledgment or enforced validation blocks the job; and
+- uploads a separate `repository-knowledge-coverage-impact.json` from the same base/head range; and
 - never commits, opens a pull request, or writes documentation.
 
 The caller grants only `contents: read` and `attestations: read`. Reusable workflows cannot elevate permissions granted by their caller, so both are declared explicitly. No secrets are required. Use the ordinary `pull_request` event; do not change the example to `pull_request_target`, which has a more privileged security model and is unnecessary for this read-only validator.
@@ -238,6 +243,8 @@ The caller grants only `contents: read` and `attestations: read`. Reusable workf
 For unusual events, optional `base-sha` and `head-sha` inputs accept explicit 40- or 64-character Git object IDs. Those objects must already exist in the full checkout: the workflow deliberately does not persist credentials or fetch arbitrary caller-supplied objects. `retention-days` changes report retention. Start with `advisory`, then move to `acknowledgment` or `enforced` using the same rollout criteria as GitLab.
 
 Set `semantic-coverage: true` to publish a separate advisory `repository-knowledge-coverage` artifact. This opt-in check does not change documentation-impact enforcement or fail the job. A missing coverage report is recorded as `not_assessed`.
+
+Set `ci.coverage_enforcement` in the consuming repository's `.repo-knowledge/repository.json` to `off` (default), `advisory`, or `changed`. The CI binary reads this committed setting. `advisory` reports affected stale citations without blocking; `changed` blocks affected stale citations and requires a report. The `semantic-coverage` workflow input controls the separate full-report advisory check and does not override this setting. Roll out `changed` only after a reviewed coverage baseline exists. Keep the workflow ref and binary version together when enabling it.
 
 ## GitLab CI
 
@@ -261,3 +268,5 @@ variables:
 The job detects Linux `amd64` or `arm64`, downloads the pinned binary and `SHA256SUMS`, verifies the artifact, analyzes the merge-request or push diff, uploads a JSON report, and never commits changes. It uses full Git history for reliable diff-base access. Repositories with custom stages that omit `test` must override the included job's stage.
 
 Set `REPO_KNOWLEDGE_SEMANTIC_COVERAGE: "true"` to include `repository-knowledge-coverage.json` as a separate advisory artifact. It does not affect the job exit status.
+
+The job also publishes `repository-knowledge-coverage-impact.json`. It reads `ci.coverage_enforcement` from the committed repository configuration and blocks only for `changed` findings that require reconciliation; the GitLab variable above still controls the separate full-report advisory check.

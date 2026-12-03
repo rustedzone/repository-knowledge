@@ -434,6 +434,9 @@ func validateRepositoryConfig(config RepositoryConfig) []string {
 	if config.CI.Enforcement != "advisory" && config.CI.Enforcement != "acknowledgment" && config.CI.Enforcement != "enforced" {
 		errors = append(errors, "ci.enforcement must be advisory, acknowledgment, or enforced")
 	}
+	if mode := config.CI.CoverageEnforcement; mode != "" && mode != "off" && mode != "advisory" && mode != "changed" {
+		errors = append(errors, "ci.coverage_enforcement must be off, advisory, or changed")
+	}
 	identifiers := make(map[string]struct{})
 	for index, capability := range config.Capabilities {
 		if strings.TrimSpace(capability.ID) == "" {

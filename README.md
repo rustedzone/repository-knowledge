@@ -43,9 +43,11 @@ To ask for human-readable documentation after installation, try:
 
 `scan` and `rebuild` can help discover structure, but they do not write the semantic guides described in that request.
 
-For an explicit semantic rescan, the agent can write a versioned `.repo-knowledge/semantic-coverage.json` with traced capabilities and exact gaps. Run `repo-knowledge coverage-check` to validate its paths and cited file fingerprints. A passing mechanical check does not establish that the behavioral analysis is correct. The report is optional, read on demand, and ignored by documentation-impact classification.
+For an explicit semantic rescan, the agent can write a versioned `.repo-knowledge/semantic-coverage.json` with traced capabilities and exact gaps. Installed `coverage-hashes.sh` and `coverage-hashes.ps1` helpers calculate reviewed file hashes during ordinary changes without a local binary. Run `repo-knowledge coverage-check` for a full mechanical audit. A passing hash check does not establish that the behavioral analysis is correct. The report is read on demand and ignored by documentation-impact classification.
 
-GitHub and GitLab CI can publish an advisory coverage artifact when explicitly enabled. The existing documentation-impact gate and preflight context are unchanged.
+For an existing repository, use the [copy-paste agent prompts](skills/repository-knowledge/references/semantic-coverage.md#copy-paste-prompts-for-an-installed-agent) to assess whether a change needs a full rescan or to request a full baseline directly. Routine bounded changes update only affected documentation and coverage entries.
+
+GitHub and GitLab CI use a pinned binary for diff-scoped coverage reconciliation when the consumer sets `ci.coverage_enforcement` to `advisory` or `changed`. The latter blocks missing or stale affected citations. The optional full coverage artifact remains advisory. The documentation-impact gate and preflight context are independent.
 
 ## A repository that tries to mislead the agent
 

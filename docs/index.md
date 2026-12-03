@@ -17,6 +17,7 @@ Evidence anchors:
 - `schemas/`
 - `assets.go`
 - `internal/toolkit/`
+- `internal/toolkit/coverage_impact.go`
 
 ## Installation and distribution
 

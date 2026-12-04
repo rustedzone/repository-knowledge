@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   documentation-impact:
-    uses: rustedzone/repository-knowledge/.github/workflows/documentation-check.yml@v0.13.0
+    uses: rustedzone/repository-knowledge/.github/workflows/documentation-check.yml@v0.14.0
     with:
-      toolkit-version: v0.13.0
+      toolkit-version: v0.14.0
       enforcement: advisory

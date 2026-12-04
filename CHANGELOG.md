@@ -4,6 +4,10 @@ All notable changes follow Keep a Changelog. Versions follow Semantic Versioning
 
 ## [Unreleased]
 
+### Added
+
+- `self-update` on macOS and Linux uses the embedded verified installer to replace the running binary from a pinned release tag or, with `--latest`, GitHub's latest published full release. A dry run previews the target before `--yes` authorizes replacement.
+
 ## [0.13.0] - 2026-12-04
 
 ### Added

@@ -138,7 +138,11 @@ else
 fi
 
 temporary_dir=$(mktemp -d "${TMPDIR:-/tmp}/repo-knowledge-install.XXXXXX")
+staged=""
 cleanup() {
+  if [ -n "$staged" ]; then
+    rm -f "$staged"
+  fi
   rm -rf "$temporary_dir"
 }
 trap cleanup EXIT HUP INT TERM
@@ -174,5 +178,8 @@ else
 fi
 
 mkdir -p "$bin_dir"
-install -m 0755 "$temporary_dir/$artifact" "$destination"
+staged=$(mktemp "$bin_dir/.repo-knowledge.XXXXXX")
+install -m 0755 "$temporary_dir/$artifact" "$staged"
+mv -f "$staged" "$destination"
+staged=""
 printf 'Installed repo-knowledge at %s (available as repo-knowledge on the current PATH).\n' "$destination"

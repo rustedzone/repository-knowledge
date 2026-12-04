@@ -548,6 +548,11 @@ func installConsumerOwnedDefaults(target string) ([]string, error) {
 	return created, nil
 }
 
+// CompareVersions compares toolkit release versions using Semantic Versioning precedence.
+func CompareVersions(left, right string) int {
+	return compareVersions(left, right)
+}
+
 func compareVersions(left, right string) int {
 	type semanticVersion struct {
 		core       [3]int

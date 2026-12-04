@@ -185,7 +185,28 @@ Installation preserves all existing docs and consumer-owned agent instructions. 
 
 ## Updating
 
-Download and verify the new release binary, then run:
+On macOS and Linux, a binary that includes `self-update` can replace itself from an exact release tag:
+
+```bash
+repo-knowledge self-update --ref vX.Y.Z --dry-run
+repo-knowledge self-update --ref vX.Y.Z --yes
+repo-knowledge --version
+```
+
+To use GitHub's latest published full release, explicitly select `--latest` instead of `--ref`:
+
+```bash
+repo-knowledge self-update --latest --dry-run
+repo-knowledge self-update --latest --yes
+```
+
+`--latest` requests release metadata from the canonical GitHub repository, checks that the returned tag is a stable semantic release, and passes that exact tag to the same verified installer. GitHub excludes drafts and prereleases from this endpoint. If the release matches the running version, the command reports that it is current; if GitHub's latest release is older, the command refuses to downgrade. The `--latest` dry run makes a metadata request but does not download a binary or write files. The pinned `--ref` dry run makes no network request or write.
+
+The dry run shows the release, platform artifact, and destination when replacement is needed. The command requires the running `repo-knowledge` executable to be the same regular file resolved on `PATH`. It uses the embedded installer to verify `SHA256SUMS`, the downloaded binary's version, and a GitHub artifact attestation when a compatible `gh` command is available. The installer stages the verified binary beside the destination and replaces it atomically. It does not change any repository installation or CI pin.
+
+On Windows, use the verified `install-binary.ps1` helper described above after the running executable has exited. The CLI currently rejects `self-update` on Windows because the running executable cannot be reliably replaced in place.
+
+If the installed binary predates `self-update`, download and verify the new release binary as described under [Release artifacts](#release-artifacts). With the new binary, refresh each target repository separately:
 
 ```bash
 repo-knowledge update \

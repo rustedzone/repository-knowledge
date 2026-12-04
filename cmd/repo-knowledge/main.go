@@ -76,7 +76,9 @@ func runWithInput(arguments []string, stdin io.Reader, stdout, stderr io.Writer)
 				fmt.Fprintln(stdout)
 			}
 		}
-		fmt.Fprintln(stdout, summarize(arguments[0], outcome.value))
+		if arguments[0] != "self-update" {
+			fmt.Fprintln(stdout, summarize(arguments[0], outcome.value))
+		}
 	}
 	return outcome.exitCode
 }
@@ -85,6 +87,23 @@ func dispatch(arguments []string, stdin io.Reader, stderr io.Writer) (commandOut
 	command := arguments[0]
 	args := arguments[1:]
 	switch command {
+	case "self-update":
+		flags := newFlagSet(command, stderr)
+		ref := flags.String("ref", "", "pinned release tag, for example v0.13.0 (cannot be combined with --latest)")
+		latest := flags.Bool("latest", false, "resolve the latest published stable GitHub release")
+		dryRun := flags.Bool("dry-run", false, "show the exact binary replacement without downloading")
+		yes := flags.Bool("yes", false, "confirm download and replacement after reviewing --dry-run")
+		if err := flags.Parse(args); err != nil {
+			return commandOutcome{}, err
+		}
+		if len(flags.Args()) != 0 {
+			return commandOutcome{}, fmt.Errorf("self-update takes no positional arguments")
+		}
+		if (*ref != "") == *latest {
+			return commandOutcome{}, fmt.Errorf("specify exactly one of --ref or --latest")
+		}
+		output, err := selfUpdate(*ref, *latest, *dryRun, *yes)
+		return commandOutcome{output: output}, err
 	case "install", "update":
 		flags := newFlagSet(command, stderr)
 		target := flags.String("target", ".", "repository root")
@@ -397,5 +416,5 @@ func summarize(command string, value any) string {
 func printUsage(output io.Writer) {
 	name := filepath.Base(os.Args[0])
 	fmt.Fprintf(output, "Usage: %s <command> [options]\n\n", name)
-	fmt.Fprintln(output, "Commands: install, update, scan, coverage-check, coverage-stamp, coverage-impact, doctor, audit, rebuild, impact, acknowledge, validate-doc-impact, hook-context, preflight-activate, preflight-gate, evidence-run, evidence-report, version")
+	fmt.Fprintln(output, "Commands: install, update, self-update, scan, coverage-check, coverage-stamp, coverage-impact, doctor, audit, rebuild, impact, acknowledge, validate-doc-impact, hook-context, preflight-activate, preflight-gate, evidence-run, evidence-report, version")
 }

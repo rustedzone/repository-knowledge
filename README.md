@@ -94,6 +94,7 @@ The toolkit can help agents verify claims; it cannot guarantee that an agent rea
 | Command | Purpose |
 | --- | --- |
 | `install`, `update`, `doctor` | Set up or refresh selected adapters, then check the installation. |
+| `self-update` | Replace the local macOS or Linux binary from a pinned release or the latest published full release. |
 | `scan`, `audit`, `rebuild` | Discover repository structure, find knowledge gaps, and propose a generated inventory. |
 | `coverage-check`, `coverage-stamp` | Check an optional semantic coverage report and snapshot cited evidence after review. |
 | `impact`, `acknowledge`, `validate-doc-impact` | Classify changes and record or validate documentation-impact decisions. |

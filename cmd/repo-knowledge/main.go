@@ -89,7 +89,7 @@ func dispatch(arguments []string, stdin io.Reader, stderr io.Writer) (commandOut
 	switch command {
 	case "self-update":
 		flags := newFlagSet(command, stderr)
-		ref := flags.String("ref", "", "pinned release tag, for example v0.14.0 (cannot be combined with --latest)")
+		ref := flags.String("ref", "", "pinned release tag, for example v0.14.1 (cannot be combined with --latest)")
 		latest := flags.Bool("latest", false, "resolve the latest published stable GitHub release")
 		dryRun := flags.Bool("dry-run", false, "show the exact binary replacement without downloading")
 		yes := flags.Bool("yes", false, "confirm download and replacement after reviewing --dry-run")

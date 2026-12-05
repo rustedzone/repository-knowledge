@@ -4,6 +4,17 @@ All notable changes follow Keep a Changelog. Versions follow Semantic Versioning
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-05
+
+### Added
+
+- A bundled clear-writing reference summarizes selected ASD-STE100 principles for routine, offline documentation work.
+
+### Changed
+
+- Post-change guidance now asks agents to explain the trigger, mechanism, outcome, and material failure or downstream consequence at a depth proportional to the change.
+- Documentation generation and reconciliation now prefer compact, evidence-backed diagrams before detailed prose for material multi-step relationships and require affected diagrams to be reviewed after changes.
+
 ## [0.14.0] - 2026-12-05
 
 ### Added

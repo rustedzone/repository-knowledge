@@ -20,6 +20,7 @@ func TestInstallBootstrapsBlankRepositoryAndPassesDoctor(t *testing.T) {
 	}
 	assertFile(t, filepath.Join(root, "docs", "index.md"))
 	assertFile(t, filepath.Join(root, ".agents", "skills", "repository-knowledge", "SKILL.md"))
+	assertFile(t, filepath.Join(root, ".agents", "skills", "repository-knowledge", "references", "clear-writing.md"))
 	bootstrap := filepath.Join(root, ".agents", "skills", "repository-knowledge", "scripts", "install-binary.sh")
 	assertFile(t, bootstrap)
 	info, err := os.Stat(bootstrap)

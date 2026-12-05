@@ -50,7 +50,9 @@ After implementation:
 - validate the actual diff and behavior;
 - do not claim completion without naming the changed files and the checks actually run;
 - reassess which claims and routes changed;
-- update only meaningfully affected documentation;
+- update only meaningfully affected documentation, following the proportional post-change depth check in [references/documentation-quality.md](references/documentation-quality.md);
+- for each material behavior change, explain the trigger, changed rule or flow, observable outcome, and important failure or downstream consequence from inspected evidence; a feature label or file list alone is insufficient;
+- review diagrams in affected guides against the new flow, boundary, or state; add or revise a compact diagram before detailed prose when it helps readers form the mental model;
 - preserve requirement-only and historical content unless the user explicitly changes it;
 - report either `documentation impact: required` with the reconciled files, or `documentation impact: not required` with a concrete reason.
 

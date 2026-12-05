@@ -1,6 +1,17 @@
 # Documentation quality and implementation readiness
 
-Use this quality gate for every full documentation generation or rebuild. Coverage is not complete merely because a topic has a file. The content must be factual, mechanism-level, traceable, and useful for making a real change.
+Use this quality gate for every full documentation generation or rebuild, and its proportional post-change check for ordinary documentation updates. Coverage is not complete merely because a topic has a file. The content must be factual, mechanism-level, traceable, and useful for making a real change.
+
+## Proportional depth after a change
+
+When an ordinary code or configuration change alters documented behavior, inspect the changed path and the relevant surrounding implementation, tests, schema, and configuration. Revise the affected guide so a reader can understand:
+
+- what triggers the changed behavior and which component owns it;
+- how the changed rule, control flow, or state/data transition works across the affected boundary;
+- what happens on success and on a material failure, including user-visible, compatibility, or operational consequences when applicable;
+- which source and tests support the explanation.
+
+Write only what the change and its consequences warrant. A bounded change may need one paragraph; a multi-step flow may need a short sequence or table. Connect the new explanation to the existing guide instead of appending a detached change log. Review existing diagrams when the change affects their components, flow, or state. Add or revise a compact diagram before the detailed explanation when it helps readers understand a multi-step relationship. A feature announcement, list of touched files, or restatement of a test name does not explain the mechanism. Do not invent design rationale or expand into unrelated capabilities. Before finishing, compare the revised guide and any diagram with the actual diff: can a reader explain how the new behavior reaches its outcome and where its important limits are without rediscovering the basic path in source? If evidence cannot answer that, name the precise gap.
 
 ## Anti-speculation gate
 
@@ -110,17 +121,19 @@ For every snippet:
 
 Do not fabricate an idealized example that the repository does not use. Do not show generic framework tutorial code. If no stable recurring pattern exists, explain the variation with concrete source anchors instead of forcing a snippet.
 
-## Reader-experience polish
+## Clear writing and visual orientation
 
-Apply this after the factuality, depth, and coverage work—not as a substitute for it. Help a newcomer form a useful mental model before presenting exhaustive detail:
+Apply this after the factuality, depth, and coverage work. Follow the local [clear writing guide](clear-writing.md) for structure, terminology, and precise explanations. It contains the selected ASD-STE100-inspired principles needed for routine work; no site lookup is required.
+
+Help a newcomer form a useful mental model before presenting exhaustive detail:
 
 - open the overview with the repository's purpose, primary runtime or artifact, and the few concepts needed to understand the rest;
 - give `docs/index.md` a recommended reading path and a concrete next action;
 - when verified commands and tests exist, include a concise first-run or first-change path;
-- define repository-specific terminology on first use and prefer direct engineering language over policy narration;
-- add Mermaid diagrams selectively for multi-component boundaries, multi-hop flows, verified state machines, or data movement that prose alone makes difficult to retain.
+- prefer direct engineering language over policy narration;
+- for a guide with several components, a multi-hop flow, a meaningful state machine, or data movement across boundaries, place a small Mermaid diagram after the opening context and before the detailed explanation when the visual makes the relationship easier to grasp.
 
-Diagrams are optional. Every visual must be evidence-backed, consistent with the prose, and accompanied by the semantics it illustrates. Do not penalize a clear short explanation for omitting a decorative diagram, and do not let a polished introduction hide an unsupported claim or missing behavioral trace.
+Choose the diagram type that matches the question: component/flowchart for responsibility and boundaries, sequence for ordered interaction, state for permitted transitions, or data flow for ownership and movement. Use repository terms, label important boundaries and outcomes, and keep the diagram small enough to read. Check its nodes, arrows, and labels against current source and the adjacent prose. Update an existing diagram when a change invalidates it. The prose must still explain rules, errors, and consequences; the visual gives orientation before those details. Omit a diagram when it repeats a simple paragraph or cannot be supported by evidence. Do not let a polished visual hide an unsupported claim or missing behavioral trace.
 
 ## Implementation-readiness review
 
@@ -150,6 +163,7 @@ Every applicable row must pass:
 | Examples | Recurring implementation patterns have concise source-derived examples or a justified concrete alternative. |
 | Traceability | Evidence paths and symbols make important claims and snippets reviewable. |
 | Honesty | Unknowns, stale claims, and conflicts are explicit and never disguised as likely behavior. |
+| Orientation | Where relationships are hard to retain from prose, a small evidence-backed diagram precedes the detailed trace and agrees with it. |
 
 In generation mode, a failed row triggers more inspection and revision. Do not stop at a critique, offer to start the rebuild, or declare the docs insufficient as the final outcome when the user already requested generation or rebuild. In assessment mode, preserve read-only scope and report the failed rows.
 

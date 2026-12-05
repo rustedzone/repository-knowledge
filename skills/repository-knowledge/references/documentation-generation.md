@@ -135,20 +135,20 @@ A guide must teach, not catalogue. Include the applicable parts of this structur
 - a practical change guide naming implementation anchors, relevant tests, and evidence-supported downstream effects;
 - evidence anchors and clearly bounded uncertainties.
 
-Not every page needs every heading. Select what explains that topic fully. Use tables for contracts and comparisons, and Mermaid diagrams when they materially clarify component, sequence, state, or data relationships. Every diagram must agree with the prose and evidence.
+Not every page needs every heading. Select what explains that topic fully. Use tables for contracts and comparisons. For a material relationship that a reader must hold in mind across several components, steps, states, or data boundaries, lead with a compact Mermaid diagram before the detailed trace. Every diagram must agree with the prose and evidence.
 
 ### Newcomer orientation and visual explanation
 
 After factual and semantic depth are established, make the library approachable without turning it into marketing copy. The overview should open in repository language and give a newcomer a quick mental model: what the repository produces, its principal entry point or runtime, the few components or capabilities that matter first, and where to go next. Prefer a short verified “first 15 minutes” or “first change” path when repository evidence establishes the prerequisites, commands, and tests. Explain local terms on first use and write directly to an engineer who has not yet learned the folder structure.
 
-Use a small number of diagrams only when they reduce the effort required to understand a real relationship:
+Use a small number of diagrams to give readers a visual map before detailed prose when they reduce the effort required to understand a real relationship:
 
 - a component or flowchart for several runtime components or trust boundaries;
 - a sequence diagram for a material request, event, or artifact lifecycle with multiple hops or alternate outcomes;
 - a state diagram for a verified lifecycle whose permitted transitions matter;
 - a data-flow diagram when ownership or movement across stores and integrations is otherwise difficult to follow.
 
-Keep the surrounding prose authoritative. A diagram supplements the named behavioral trace; it does not replace step responsibilities, errors, side effects, tests, or evidence anchors. Use concrete repository terminology, include only relationships verified by current evidence, and omit a diagram when a short paragraph or table is clearer. Check that Mermaid syntax renders in the repository's documentation host when that can be verified.
+Keep the surrounding prose authoritative. A diagram supplements the named behavioral trace; it does not replace step responsibilities, errors, side effects, tests, or evidence anchors. Use concrete repository terminology, include only relationships verified by current evidence, and omit a diagram when a short paragraph or table is clearer. When revising a guide, check whether an existing diagram still matches the changed flow, boundary, or state. Check that Mermaid syntax renders in the repository's documentation host when that can be verified.
 
 For technology, dependency, runtime, command, interface, schema, and deployment assertions, include an evidence anchor near the relevant section so reviewers can verify freshness quickly. When a manifest declares a version range and a lockfile resolves an exact version, describe them accurately instead of turning the declared range into an exact installed version.
 
@@ -185,7 +185,7 @@ Before reporting success:
 8. Compare every coverage-ledger row with its guide. Confirm each traced flow, transition, boundary, failure path, test, and extension example appears where useful; a path listed only under “Evidence” does not satisfy the row.
 9. Run the implementation-readiness review in the quality reference. A newcomer must be able to locate and follow at least one real change pattern for each material repository profile.
 10. Read every generated or revised semantic guide, not only `docs/index.md` and the first lines. The library must explain the system without requiring source inspection for the basic mental model.
-11. Review the newcomer path and any diagrams as reader-experience polish. Confirm the opening uses repository language, the reading order leads to a practical next action, and every visual is readable, evidence-backed, and consistent with the prose. Do not fail an otherwise clear guide merely because a diagram would be decorative rather than useful.
+11. Review the newcomer path and visual orientation. Confirm the opening uses repository language, the reading order leads to a practical next action, and a compact diagram precedes detailed prose where it clarifies a material relationship. Confirm every visual is readable, evidence-backed, and consistent with the prose. Do not add a decorative diagram to an otherwise clear guide.
 
 ### Remediation loop
 

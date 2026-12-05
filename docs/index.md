@@ -52,6 +52,7 @@ Knowledge:
 - [Human-readable documentation generation](../skills/repository-knowledge/references/documentation-generation.md)
 - [Semantic coverage report and rescan](../skills/repository-knowledge/references/semantic-coverage.md)
 - [Documentation quality and implementation readiness](../skills/repository-knowledge/references/documentation-quality.md)
+- [Clear technical writing](../skills/repository-knowledge/references/clear-writing.md)
 - [Repository type profiles and coverage](../skills/repository-knowledge/references/repository-type-profiles.md)
 - [Claim-specific sources of truth](../skills/repository-knowledge/references/source-of-truth.md)
 - [Operation guidance](../skills/repository-knowledge/references/operations.md)

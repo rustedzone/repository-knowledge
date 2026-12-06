@@ -4,6 +4,14 @@ All notable changes follow Keep a Changelog. Versions follow Semantic Versioning
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-07
+
+### Changed
+
+- `audit` now checks scan freshness against a read-only scan of the current checkout instead of comparing `scanned_commit` with `HEAD`. `scan-stale` names the added, removed, or changed modules and flags root-file changes. A commit that only refreshes the scan snapshot leaves the scan fresh.
+- Scan records a root-file fingerprint, so a content edit to a root file is detected even when the file list does not change. The generated inventory appendix is no longer a scan input while its content stays inside the generated markers.
+- The skill now reviews docs-only diffs for repository knowledge impact. An edit that preserves claims and routes ends the review. An edit that adds or changes a claim or route is checked against the affected capability routes and coverage rows, even when they do not cite the edited document.
+
 ## [0.14.1] - 2026-12-05
 
 ### Added

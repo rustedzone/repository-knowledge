@@ -89,7 +89,7 @@ func TestResolveSelfUpdateRef(t *testing.T) {
 func TestSelfUpdateRequiresOneReleaseSelector(t *testing.T) {
 	for _, args := range [][]string{
 		{"self-update", "--dry-run"},
-		{"self-update", "--dry-run", "--latest", "--ref", "v0.14.1"},
+		{"self-update", "--dry-run", "--latest", "--ref", "v0.14.2"},
 	} {
 		var stdout, stderr bytes.Buffer
 		if code := run(args, &stdout, &stderr); code == 0 || !strings.Contains(stderr.String(), "exactly one") {

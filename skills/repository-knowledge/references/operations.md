@@ -12,15 +12,17 @@ Installation preserves existing documentation, repository-owned configuration, a
 
 ## Scan
 
-Run `repo-knowledge scan`. Scan builds structural discovery data from tracked paths, high-signal manifests, documentation paths, module fingerprints, and capability indicators. It writes `.repo-knowledge/scan-state.json`; it does not claim semantic truth or generate human-readable repository documentation.
+Run `repo-knowledge scan`. Scan builds structural discovery data from repository paths, high-signal manifests, documentation paths, module and root-file fingerprints, and capability indicators. In a Git repository, it uses indexed versions of tracked files and eligible untracked files. Stage a tracked edit before scanning if its new version should appear in the inventory. Scan writes `.repo-knowledge/scan-state.json` as discovery input for semantic review.
 
 Inspect source more deeply only for changed, unknown, or relevant modules. A detected capability is an inspection lead, not a verified architectural claim.
 
-For an explicit semantic rescan, inspect all material repository surfaces and follow [semantic-coverage.md](semantic-coverage.md). Record a versioned coverage report with traced flows and exact gaps. `coverage-check` performs mechanical validation; it cannot certify semantic correctness. Routine code changes need only revisit affected report entries when a report exists.
+For an explicit semantic rescan, inspect all material repository surfaces and follow [semantic-coverage.md](semantic-coverage.md). Record a versioned coverage report with traced flows and exact gaps. `coverage-check` performs mechanical validation; it cannot certify semantic correctness. Routine changes need only revisit affected report entries when a report exists.
 
 ## Audit
 
 Run `repo-knowledge audit`. Audit checks installation health, configured documentation routes, index links, scan freshness, and (when a diff range is provided) documentation impact. Report contradictions with their evidence and claim state. Do not auto-resolve semantic conflicts.
+
+Audit compares the saved inventory with a read-only scan of the current checkout. `scan-stale` is an advisory warning that names added, removed, or changed modules and flags root-file changes. Committing only the refreshed snapshot leaves the scan inputs unchanged. The configured inventory appendix is also excluded when its content is enclosed by the generated markers. A hand-maintained file at that path remains a scan input. `scanned_commit` records `HEAD` at scan time for provenance. Older snapshots still support module and root-path comparison. A regular scan adds root-file content detection and reconciles snapshots that previously included the generated appendix.
 
 ## Rebuild
 

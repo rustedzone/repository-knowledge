@@ -22,7 +22,7 @@
 | `.repo-knowledge/repository.json` | Consumer | Repository identity, knowledge routes, and CI mode. |
 | `.repo-knowledge/local-invariants.json` | Consumer | Repository-specific objective or semantic contracts. |
 | `.repo-knowledge/local-impact-rules.json` | Consumer | Additional globs, classifiers, and enforced mappings. |
-| `.repo-knowledge/scan-state.json` | Consumer-generated | Last structural inventory and module fingerprints. |
+| `.repo-knowledge/scan-state.json` | Consumer-generated | Last structural inventory, module and root-file fingerprints, and scan commit provenance. |
 | `.repo-knowledge/semantic-coverage.json` | Consumer | Optional versioned assessment of traced capabilities, source evidence, and known gaps. |
 | `.repo-knowledge/doc-impact.json` | Consumer-generated | Decision bound to the current material changed-path fingerprint. |
 | `.repo-knowledge/schemas/work-evidence.schema.json` | Toolkit | Interface for a strict-session completion receipt bound to current file content and successful checks. |
@@ -32,6 +32,8 @@
 The release binary is installed on developer machines and CI runners, not committed into the consuming repository. The managed skill includes platform bootstrap helpers so a clone with a missing command can recover its pinned binary after explicit user permission; those helpers remain toolkit-owned and their digests are recorded in the manifest.
 
 Toolkit-managed adapter rules and skills are excluded from structural scan inventory and ignored by default documentation-impact classification. A shared hook container is excluded from scan only when removing the toolkit entry leaves it empty; a container with consumer settings remains normal repository evidence. Hook containers are not blanket-ignored by documentation-impact classification because that would conceal consumer hook changes.
+
+`audit` checks scan freshness against the current inventory and warns about drift. A snapshot-only commit leaves the scan fresh. For the scan input scope and compatibility with older snapshots, see [operation guidance](../skills/repository-knowledge/references/operations.md#audit).
 
 The generated inventory is an optional structural appendix. Semantic guides, `docs/index.md`, and capability routes are consumer-owned knowledge maintained by agents and humans after evidence inspection. An empty `capabilities` list causes `audit` to report `no-knowledge-routes`.
 

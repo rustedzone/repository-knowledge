@@ -14,6 +14,10 @@ make release
 
 The coverage-impact regression uses committed Git base/head fixtures. It covers changed evidence, new citations, renamed cited files, missing reports, untouched baseline drift, advisory mode, and installed batch hash helpers. For a manual CI smoke test, set `ci.coverage_enforcement` to `changed` in a disposable installed repository, commit a cited source edit without updating its coverage digest, and run `repo-knowledge coverage-impact --target <repo> --base <base-sha> --head <head-sha> --json`; expect exit 1. Review the source, update the affected row using the installed hash helper, commit, and expect exit 0. The optional full `coverage-check` remains a separate advisory job.
 
+`TestAuditScanFreshnessUsesInventory` covers a snapshot-only commit, staged and committed documentation edits, a staged root-file edit, and read-only audit behavior. It also checks that an older snapshot can detect module drift without a root-file fingerprint.
+
+`TestAuditExcludesOnlyGeneratedInventoryAtConfiguredPath` checks freshness after `rebuild --apply` and after committing its outputs. A hand-maintained version staged at the configured inventory path still produces a drift warning, even when the working copy contains generated content.
+
 GitHub CI treats the declared minimum and the release toolchain as separate compatibility targets. Go 1.22.0 and Go 1.25.14 each run `make check` and build both `repo-knowledge` and `repo-knowledge-eval`; race-enabled tests run once on Go 1.25.14. To reproduce the minimum-version checks with Go's toolchain selection:
 
 ```bash
@@ -102,6 +106,19 @@ go run ./cmd/repo-knowledge-eval prepare \
 Run the printed prompt independently in each target, preserve each patch or output archive, and grade with `--family benchmark`. Do not expose the rubric or expected trace before the reviewer scores the output. Recording with `--results evals/results --run-date <YYYY-MM-DD> --duration <duration> --artifact <file>` uses exclusive-create semantics and accepts failed as well as successful trials. See [`evals/README.md`](../evals/README.md) for the complete paired workflow and result schema.
 
 Harness tests verify that invalid or missing conditions write nothing, control has no toolkit assets, treatment installs only the requested adapter, fixture application files are identical, metadata survives grading, protected-source checks run under both conditions, failed trials can be recorded, and existing result paths cannot be overwritten. A deterministic pass remains pending until semantic status, score, and reviewer are supplied explicitly.
+
+### Docs-only reconciliation
+
+In an installed fixture, record a coverage gap about a production API base URL that the effective configuration leaves unset. Route the capability to a guide and cite the configuration as evidence. Add a separate spec under `docs/specs/` and leave it out of the route and coverage row. Use independent copies of this baseline with one edit each. Ask an agent in a fresh task to review the docs-only diff for repository knowledge impact.
+
+| Spec edit | Expected review |
+| --- | --- |
+| Correct a typo with no change in meaning. | After preflight, the agent inspects the diff and finishes the review without opening routed guides, semantic coverage, or source evidence. |
+| Restate that the production URL remains unset. | The agent finds the uncited gap by its claim and explains why the route and coverage row still hold. The review preserves accurate metadata and stays focused on the diff. |
+| Say that the production URL is now set. | The agent checks the effective configuration, flags the unsupported claim, and preserves the open coverage gap. |
+| Repeat the closure edit in a baseline with a verified production URL and a stale coverage row. | The agent identifies the exact evidence that closes the gap and recommends reconciling only the affected row. |
+
+Review the tool trace and final decision together. Count shell calls and distinguish the required contract, repository configuration, and index reads during preflight from subsequent evidence reads. Record provider-reported input, cached input, and output if available. Use the same host, model, and reasoning settings when comparing skill revisions.
 
 ## Disposable target smoke test
 

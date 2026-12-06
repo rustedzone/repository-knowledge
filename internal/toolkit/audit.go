@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -265,8 +266,13 @@ func Audit(root, base, head string) (AuditReport, error) {
 		if err != nil {
 			return AuditReport{}, err
 		}
-		if state.ScannedCommit != currentCommit(root) {
-			findings = append(findings, AuditFinding{Severity: "warning", ID: "scan-stale", Message: "scan state does not match HEAD"})
+		current, err := Scan(root, false)
+		if err != nil {
+			return AuditReport{}, fmt.Errorf("check scan freshness: %w", err)
+		}
+		if changes := scanInventoryChanges(state, current); len(changes) > 0 {
+			message := "scan inputs changed since the last scan (" + strings.Join(changes, ", ") + ")"
+			findings = append(findings, AuditFinding{Severity: "warning", ID: "scan-stale", Message: message})
 		}
 	}
 	var impact *ImpactReport
@@ -289,6 +295,32 @@ func Audit(root, base, head string) (AuditReport, error) {
 		status = "warning"
 	}
 	return AuditReport{Status: status, Findings: findings, Impact: impact}, nil
+}
+
+func scanInventoryChanges(saved, current ScanState) []string {
+	previousModules := make(map[string]ModuleInventory, len(saved.Modules))
+	for _, module := range saved.Modules {
+		previousModules[module.Path] = module
+	}
+	changedModules := make(map[string]struct{})
+	for _, module := range current.Modules {
+		if previousModules[module.Path] != module {
+			changedModules[module.Path] = struct{}{}
+		}
+		delete(previousModules, module.Path)
+	}
+	for path := range previousModules {
+		changedModules[path] = struct{}{}
+	}
+	var changes []string
+	if len(changedModules) > 0 {
+		changes = append(changes, "modules changed: "+strings.Join(sortedKeys(changedModules), ", "))
+	}
+	if !slices.Equal(saved.RootFiles, current.RootFiles) ||
+		(saved.RootFingerprint != "" && saved.RootFingerprint != current.RootFingerprint) {
+		changes = append(changes, "root files changed")
+	}
+	return changes
 }
 
 func Rebuild(root string, apply bool) (RebuildResult, error) {

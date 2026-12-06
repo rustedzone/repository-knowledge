@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -37,6 +38,7 @@ type ScanState struct {
 	FileCount         int                `json:"file_count"`
 	Manifests         []string           `json:"manifests"`
 	RootFiles         []string           `json:"root_files"`
+	RootFingerprint   string             `json:"root_fingerprint,omitempty"`
 	Documentation     []string           `json:"documentation"`
 	Modules           []ModuleInventory  `json:"modules"`
 	CapabilitySignals []CapabilitySignal `json:"capability_signals"`
@@ -75,10 +77,12 @@ func Scan(root string, write bool) (ScanState, error) {
 	if err != nil {
 		return ScanState{}, err
 	}
+	generatedInventory := configuredInventoryPath(root)
 	filtered := entries[:0]
 	for _, entry := range entries {
 		value := filepath.ToSlash(entry.Path)
-		if isToolkitManagedScanPath(root, value) {
+		if isToolkitManagedScanPath(root, value) ||
+			(value == generatedInventory && isGeneratedInventoryEntry(root, entry)) {
 			continue
 		}
 		filtered = append(filtered, entry)
@@ -87,6 +91,7 @@ func Scan(root string, write bool) (ScanState, error) {
 
 	modules := make(map[string][]TrackedEntry)
 	rootFiles := make([]string, 0)
+	rootEntries := make([]TrackedEntry, 0)
 	tokens := make(map[string]map[string]struct{})
 	paths := make([]string, 0, len(entries))
 	for _, entry := range entries {
@@ -95,6 +100,7 @@ func Scan(root string, write bool) (ScanState, error) {
 		module := structuralModule(value)
 		if module == "" {
 			rootFiles = append(rootFiles, value)
+			rootEntries = append(rootEntries, entry)
 		} else {
 			modules[module] = append(modules[module], entry)
 		}
@@ -110,15 +116,10 @@ func Scan(root string, write bool) (ScanState, error) {
 	moduleInventory := make([]ModuleInventory, 0, len(modules))
 	for _, name := range sortedKeys(modules) {
 		members := modules[name]
-		sort.Slice(members, func(i, j int) bool { return members[i].Path < members[j].Path })
-		digest := sha256.New()
-		for _, member := range members {
-			_, _ = fmt.Fprintf(digest, "%s\x00%s\n", filepath.ToSlash(member.Path), member.Identity)
-		}
 		moduleInventory = append(moduleInventory, ModuleInventory{
 			Path:        name,
 			FileCount:   len(members),
-			Fingerprint: hex.EncodeToString(digest.Sum(nil)),
+			Fingerprint: scanFingerprint(members),
 		})
 	}
 
@@ -162,6 +163,7 @@ func Scan(root string, write bool) (ScanState, error) {
 		FileCount:         len(entries),
 		Manifests:         manifests,
 		RootFiles:         rootFiles,
+		RootFingerprint:   scanFingerprint(rootEntries),
 		Documentation:     documentation,
 		Modules:           moduleInventory,
 		CapabilitySignals: detected,
@@ -180,6 +182,15 @@ func Scan(root string, write bool) (ScanState, error) {
 		}
 	}
 	return state, nil
+}
+
+func scanFingerprint(entries []TrackedEntry) string {
+	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
+	digest := sha256.New()
+	for _, entry := range entries {
+		_, _ = fmt.Fprintf(digest, "%s\x00%s\n", filepath.ToSlash(entry.Path), entry.Identity)
+	}
+	return hex.EncodeToString(digest.Sum(nil))
 }
 
 func structuralModule(value string) string {
@@ -230,6 +241,40 @@ func isToolkitManagedScanPath(root, value string) bool {
 		return len(config) == 0
 	}
 	return false
+}
+
+func configuredInventoryPath(root string) string {
+	config, err := readJSON[RepositoryConfig](filepath.Join(root, ".repo-knowledge", "repository.json"), false)
+	if err != nil || config.Documentation.GeneratedInventory == "" {
+		return ""
+	}
+	path := config.Documentation.GeneratedInventory
+	if _, err := repositoryPath(root, path, "documentation.generated_inventory"); err != nil {
+		return ""
+	}
+	return filepath.ToSlash(filepath.Clean(path))
+}
+
+func isGeneratedInventoryEntry(root string, entry TrackedEntry) bool {
+	var content []byte
+	var err error
+	if gitObjectID(entry.Identity) {
+		// Classify the same indexed content that contributes to the fingerprint.
+		command := exec.Command("git", "-C", root, "cat-file", "blob", entry.Identity)
+		command.Env = append(command.Environ(), "GIT_NO_LAZY_FETCH=1")
+		content, err = command.Output()
+	} else {
+		path := filepath.Join(root, entry.Path)
+		if !regularFile(path) {
+			return false
+		}
+		content, err = os.ReadFile(path)
+	}
+	if err != nil {
+		return false
+	}
+	text := strings.TrimSpace(string(content))
+	return strings.HasPrefix(text, GeneratedBegin) && strings.HasSuffix(text, GeneratedEnd)
 }
 
 func trackedEntries(root string) ([]TrackedEntry, error) {

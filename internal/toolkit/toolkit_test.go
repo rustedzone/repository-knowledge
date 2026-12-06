@@ -627,6 +627,113 @@ func TestAuditWarnsWhenRepositoryHasNoKnowledgeRoutes(t *testing.T) {
 	}
 }
 
+func TestAuditScanFreshnessUsesInventory(t *testing.T) {
+	root := newGitRepository(t)
+	if _, err := Install(InstallOptions{Target: root}); err != nil {
+		t.Fatalf("Install() error = %v", err)
+	}
+	mustWrite(t, filepath.Join(root, "README.md"), "# Project\n")
+	mustWrite(t, filepath.Join(root, "docs", "overview.md"), "# Overview\n")
+	commitAll(t, root, "initial repository")
+	snapshot := func() {
+		t.Helper()
+		if _, err := Scan(root, true); err != nil {
+			t.Fatalf("Scan() error = %v", err)
+		}
+	}
+	assertStale := func(want string) {
+		t.Helper()
+		report, err := Audit(root, "", "")
+		if err != nil {
+			t.Fatalf("Audit() error = %v", err)
+		}
+		for _, finding := range report.Findings {
+			if finding.ID != "scan-stale" {
+				continue
+			}
+			if want == "" || finding.Severity != "warning" || !strings.Contains(finding.Message, want) {
+				t.Fatalf("Audit() scan-stale = %+v, want warning containing %q", finding, want)
+			}
+			return
+		}
+		if want != "" {
+			t.Fatalf("Audit() findings = %+v, want scan-stale containing %q", report.Findings, want)
+		}
+	}
+
+	snapshot()
+	commitAll(t, root, "record scan snapshot")
+	assertStale("")
+
+	scanPath := filepath.Join(root, ".repo-knowledge", "scan-state.json")
+	legacyState, err := readJSON[ScanState](scanPath, true)
+	if err != nil {
+		t.Fatalf("read saved scan: %v", err)
+	}
+	legacyState.RootFingerprint = ""
+	mustWriteJSON(t, scanPath, legacyState)
+	assertStale("")
+
+	mustWrite(t, filepath.Join(root, "docs", "overview.md"), "# Updated overview\n")
+	runTestGit(t, root, "add", "docs/overview.md")
+	assertStale("modules changed: docs")
+	commitAll(t, root, "update overview")
+	assertStale("modules changed: docs")
+
+	snapshot()
+	contents := mustRead(t, scanPath)
+	mustWrite(t, filepath.Join(root, "README.md"), "# Updated project\n")
+	runTestGit(t, root, "add", "README.md")
+	assertStale("root files changed")
+	if got := mustRead(t, scanPath); got != contents {
+		t.Fatal("Audit() rewrote the saved scan state")
+	}
+}
+
+func TestAuditExcludesOnlyGeneratedInventoryAtConfiguredPath(t *testing.T) {
+	root := newGitRepository(t)
+	if _, err := Install(InstallOptions{Target: root}); err != nil {
+		t.Fatalf("Install() error = %v", err)
+	}
+	configPath := filepath.Join(root, ".repo-knowledge", "repository.json")
+	config := readConfigForTest(t, configPath)
+	config.Documentation.GeneratedInventory = "docs/generated-structure.md"
+	mustWriteJSON(t, configPath, config)
+	commitAll(t, root, "initial repository")
+
+	if _, err := Rebuild(root, true); err != nil {
+		t.Fatalf("Rebuild(apply) error = %v", err)
+	}
+	assertStale := func(want bool) {
+		t.Helper()
+		report, err := Audit(root, "", "")
+		if err != nil {
+			t.Fatalf("Audit() error = %v", err)
+		}
+		for _, finding := range report.Findings {
+			if finding.ID == "scan-stale" {
+				if want && strings.Contains(finding.Message, "modules changed: docs") {
+					return
+				}
+				t.Fatalf("unexpected scan-stale finding: %+v", finding)
+			}
+		}
+		if want {
+			t.Fatalf("Audit() findings = %+v, want docs module drift", report.Findings)
+		}
+	}
+	assertStale(false)
+	commitAll(t, root, "record the generated appendix and scan snapshot")
+	assertStale(false)
+
+	path := filepath.Join(root, config.Documentation.GeneratedInventory)
+	generated := mustRead(t, path)
+	mustWrite(t, path, "# Hand-maintained guide\n")
+	runTestGit(t, root, "add", config.Documentation.GeneratedInventory)
+	mustWrite(t, path, generated)
+	assertStale(true)
+}
+
 func TestRebuildRejectsPathOutsideRepository(t *testing.T) {
 	root := newGitRepository(t)
 	if _, err := Install(InstallOptions{Target: root, Source: "test", Ref: "v0.1.0"}); err != nil {

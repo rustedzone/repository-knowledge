@@ -109,9 +109,20 @@ For ordinary changes, the skill applies a smaller depth check to affected guides
 
 Full generation maintains a working coverage ledger and trace dossiers for material capabilities. The final semantic pass compares those dossiers with every guide and loops back into source inspection and revision when coverage fails. This remediation loop applies only to mutating generation, rebuild, improvement, completion, or fix requests; review and assessment requests preserve read-only behavior.
 
+## Change-impact assessment
+
+The experimental `change-context` command matches changed paths against declared capability guides, capability evidence, and semantic coverage references. Agents can also select capability IDs directly for proposals. The Go CLI returns routes, candidate evidence, SHA-256 digests for the inspected files, and unmapped paths. The agent follows the routes, reads the source and tests, and reports affected behavior, likely downstream effects, verification work, and open questions.
+
+```sh
+repo-knowledge change-context --base <full-base-object-id> --head <full-head-object-id> --json
+repo-knowledge change-context --capability <id> --path <repository-relative-path> --json
+```
+
+With a Git range, the command reads configuration, coverage, guides and evidence from the head tree. It includes both path names for renames. Explicit paths and capabilities without a range use the working tree and bind file identity to the returned digest. Changed evidence always appears before contextual suggestions. The CLI limits contextual suggestions per route and reports the omitted count. Missing coverage still permits routing from repository metadata. A missing file, unavailable path, stale fingerprint, or unmapped path calls for source inspection. A current fingerprint identifies the file version while the agent verifies the actual claim. The command is read-only and independent of CI coverage enforcement.
+
 ## Agent evaluation boundary
 
-`cmd/repo-knowledge-eval` and `internal/evalharness` are developer-only test surfaces with two evaluation families. Conformance cases retain explicit Repository Knowledge prompts and always install the selected adapter; they answer whether the product contract is followed. Outcome benchmarks use neutral prompts and require an explicit `control` or `treatment` condition; they answer whether the same agent performs better with the product than without it. Conformance outcomes are not treated as causal evidence.
+`cmd/repo-knowledge-eval` and `internal/evalharness` are developer-only test surfaces with two evaluation families. Conformance cases retain explicit Repository Knowledge prompts and always install the selected adapter; they answer whether the product contract is followed. Outcome benchmarks use neutral prompts and require an explicit `control`, `treatment`, or `candidate` condition. These runs compare an unassisted agent, the released toolkit, and an optional experimental revision. Conformance outcomes are not treated as causal evidence.
 
 For an outcome pair, both targets copy the fixture pinned by case revision and source commit. Control leaves the target as the fixture with no toolkit or experiment paths. Treatment installs only the selected adapter and its required shared assets. The harness writes each condition's baseline to an adjacent sidecar, outside the agent's target, recording condition, agent host version, model version, reasoning configuration, Repository Knowledge revision, and trial number. Missing or invalid conditions fail before target or sidecar creation, and the blind rubric and expected trace are not printed with the neutral task.
 

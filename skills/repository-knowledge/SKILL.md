@@ -45,6 +45,8 @@ Before proposing a plan:
 - distinguish verified facts, inference, requirements, history, uncertainty, and conflicts using the contract's claim states;
 - surface a human decision gate only for the conditions named by the contract.
 
+For a change-impact assessment, use the experimental `repo-knowledge change-context` command when the project has the matching CLI. Pass the two full Git object IDs for a diff, or start from the likely capability IDs and paths for a proposal. Read the shortlisted evidence, inspect unmapped paths, and verify the claim against the reported Git tree or working-tree digest. Report affected behavior, downstream effects, tests, and open questions. A current digest confirms the file version. Confirm the meaning of the cited code or test by reading it. If the command is unavailable, use the selected routes and inspect the evidence directly.
+
 Use the `standard` workflow by default. A `scoped` workflow is appropriate only for a clearly bounded, low-risk fix with known validation and no expected API, authorization, persistence, integration, configuration, or deployment impact. In strict mode, select it during activation with `--workflow scoped`. The deterministic evidence report will refuse scoped completion if the actual diff is classified as high risk; reactivate the same token with `--workflow standard` and perform the broader review. Do not use file count alone to decide that a change is low risk.
 
 The skill supplies knowledge and impact assessment. It does not replace the coding, testing, security, deployment, or domain-specific capability needed to implement the change.

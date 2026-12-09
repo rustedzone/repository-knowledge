@@ -3,7 +3,7 @@
 ## Trial identity
 
 - Evaluation family: conformance/outcome benchmark
-- Condition: conformance/control/treatment
+- Condition: conformance/control/treatment/candidate
 - Date:
 - Reviewer:
 - Case and revision:
@@ -55,9 +55,9 @@ For every deducted rubric point, record the affected guide, the unsupported or m
 
 ## Paired outcome comparison
 
-Complete this section only for a control/treatment pair with the same case/source revision, agent host version, model version, reasoning configuration, and trial number.
+Compare trials with the same case/source revision, agent host version, model version, reasoning configuration, and trial number. Record the exact toolkit revision for each condition. Include a candidate column when a candidate is evaluated and record whether the tested workflow ran.
 
-| Measure | Control | Treatment | Difference |
+| Measure | Control | Treatment | Candidate (optional) |
 | --- | ---: | ---: | ---: |
 | Deterministic pass | | | |
 | Semantic points | | | |

@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	repositoryknowledge "github.com/rustedzone/repository-knowledge"
 	"github.com/rustedzone/repository-knowledge/internal/evalharness"
 )
 
@@ -58,12 +57,12 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 		benchmarksRoot := flags.String("benchmarks", "evals/benchmarks", "outcome benchmark cases directory")
 		caseID := flags.String("case", "", "evaluation case id")
 		output := flags.String("output", "", "empty destination directory")
-		condition := flags.String("condition", "", "benchmark condition: control or treatment")
+		condition := flags.String("condition", "", "benchmark condition: control, treatment, or candidate")
 		agent := flags.String("agent", "codex", "codex, claude-code, antigravity-ide, or cursor")
 		agentVersion := flags.String("agent-version", "", "exact agent host/version used for the trial")
 		modelVersion := flags.String("model-version", "", "exact agent model/version used for the trial")
 		reasoning := flags.String("reasoning", "", "reasoning configuration used for the trial")
-		toolkitRevision := flags.String("repository-knowledge-revision", "v"+repositoryknowledge.Version(), "Repository Knowledge version or commit")
+		toolkitRevision := flags.String("repository-knowledge-revision", "", "Repository Knowledge version or commit (required for candidate)")
 		trial := flags.Int("trial", 1, "positive trial number")
 		jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
 		if err := flags.Parse(arguments[1:]); err != nil {

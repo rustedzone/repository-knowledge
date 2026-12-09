@@ -31,6 +31,9 @@ func Prepare(options PrepareOptions) (PrepareResult, error) {
 		return result, fmt.Errorf("trial number must be at least 1")
 	}
 	if strings.TrimSpace(options.RepositoryKnowledgeRevision) == "" {
+		if condition == ConditionCandidate {
+			return result, fmt.Errorf("candidate toolkit revision is required")
+		}
 		options.RepositoryKnowledgeRevision = "v" + repositoryknowledge.Version()
 	}
 	if spec.Family == FamilyBenchmark {
@@ -142,10 +145,10 @@ func prepareCondition(family, requested string) (string, error) {
 		}
 		return "", fmt.Errorf("conformance evaluations use condition %q", ConditionConformance)
 	}
-	if requested == ConditionControl || requested == ConditionTreatment {
+	if requested == ConditionControl || requested == ConditionTreatment || requested == ConditionCandidate {
 		return requested, nil
 	}
-	return "", fmt.Errorf("outcome benchmarks require --condition control or --condition treatment")
+	return "", fmt.Errorf("outcome benchmarks require --condition control, treatment, or candidate")
 }
 
 func ensureEmptyOutput(path string) error {

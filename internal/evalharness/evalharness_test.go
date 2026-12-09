@@ -151,9 +151,9 @@ func TestOutcomeBenchmarkControlAndTreatmentIsolation(t *testing.T) {
 	}
 }
 
-func TestOutcomeBenchmarkProtectedSourceChecksBothConditions(t *testing.T) {
+func TestOutcomeBenchmarkProtectedSourceChecksEveryCondition(t *testing.T) {
 	t.Parallel()
-	for _, condition := range []string{ConditionControl, ConditionTreatment} {
+	for _, condition := range []string{ConditionControl, ConditionTreatment, ConditionCandidate} {
 		condition := condition
 		t.Run(condition, func(t *testing.T) {
 			t.Parallel()
@@ -189,7 +189,7 @@ func TestOutcomeBenchmarkConditionErrorsDoNotCreateOutput(t *testing.T) {
 			target := filepath.Join(t.TempDir(), "target")
 			options := benchmarkPrepareOptions(target, condition, "codex", 1)
 			_, err := Prepare(options)
-			if err == nil || !strings.Contains(err.Error(), "--condition control or --condition treatment") {
+			if err == nil || !strings.Contains(err.Error(), "--condition control, treatment, or candidate") {
 				t.Fatalf("Prepare() error = %v, want condition error", err)
 			}
 			if _, statErr := os.Stat(target); !os.IsNotExist(statErr) {
@@ -224,6 +224,19 @@ func TestOutcomeBenchmarkRunMetadataIsRequiredBeforeOutput(t *testing.T) {
 				t.Fatalf("missing metadata wrote output at %s", target)
 			}
 		})
+	}
+}
+
+func TestOutcomeBenchmarkCandidateRequiresExplicitRevision(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "target")
+	options := benchmarkPrepareOptions(target, ConditionCandidate, "codex", 1)
+	options.RepositoryKnowledgeRevision = ""
+
+	if _, err := Prepare(options); err == nil || !strings.Contains(err.Error(), "candidate toolkit revision is required") {
+		t.Fatalf("expected missing candidate revision error, got %v", err)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Fatalf("missing candidate revision wrote output at %s", target)
 	}
 }
 

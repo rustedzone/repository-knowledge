@@ -114,7 +114,8 @@ func validateSpec(spec Spec, caseRoot, casesRoot string) error {
 			return err
 		}
 		lowerRubric := strings.ToLower(string(rubric))
-		if mentionsRepositoryKnowledge(string(rubric)) || strings.Contains(lowerRubric, "control condition") || strings.Contains(lowerRubric, "treatment condition") {
+		if mentionsRepositoryKnowledge(string(rubric)) || strings.Contains(lowerRubric, "control condition") ||
+			strings.Contains(lowerRubric, "treatment condition") || strings.Contains(lowerRubric, "candidate condition") {
 			return fmt.Errorf("outcome benchmark rubric must be blind to the evaluated condition")
 		}
 	}

@@ -34,6 +34,8 @@ go run ./cmd/repo-knowledge-eval grade \
 
 Outcome benchmarks answer: **Does Repository Knowledge improve the same agent's performance on the same neutral task?**
 
+The [change-context pilot summary](pilot-summary.md) records the aggregate results and release decision. The [detailed pilot report](pilot-report.md) includes the trial design, exclusions, and matched results.
+
 Cases under `evals/benchmarks/` use prompts that do not name Repository Knowledge. Every case records:
 
 - a fixture and the full source commit containing it;
@@ -44,7 +46,7 @@ Cases under `evals/benchmarks/` use prompts that do not name Repository Knowledg
 - an expected behavioral trace for reviewers;
 - a case revision.
 
-The case loader rejects benchmark prompts that name Repository Knowledge and rejects rubrics that expose the control or treatment condition. Increment the case revision whenever the prompt, fixture, checks, rubric, allowed changes, or expected trace changes, and update the pinned source commit whenever the fixture changes.
+The case loader rejects benchmark prompts that name Repository Knowledge and rubrics that expose the run condition. Increment the case revision whenever the prompt, fixture, checks, rubric, allowed changes, or expected trace changes, and update the pinned source commit whenever the fixture changes.
 
 List neutral benchmarks:
 
@@ -82,13 +84,15 @@ go run ./cmd/repo-knowledge-eval prepare \
 
 Use the released version being evaluated, or replace `v0.14.2` with the exact candidate commit for an unreleased build. Keep that value identical across the pair.
 
-`control` copies only the fixture into the target; it does not install policy, rules, skills, hooks, a toolkit manifest, or an in-target experiment marker. For both conditions, the harness writes baseline metadata to the adjacent `<target>.repo-knowledge-eval-baseline.json` sidecar. `treatment` copies the same fixture and installs only the requested adapter plus the shared toolkit assets that adapter requires. The sidecar records the condition, case/source revisions, agent and host version, model version, reasoning configuration, Repository Knowledge revision, and trial number. Missing or invalid conditions fail before the output directory or sidecar is created.
+To compare a candidate with the released treatment, run `prepare --condition candidate` from a harness built with the candidate's embedded adapter assets. Pass the exact candidate revision via `--repository-knowledge-revision` and ensure the candidate CLI is on the trial's PATH. Keep fixture, host, model, reasoning, and trial number matched to treatment. Candidate results have their own condition in the baseline and immutable filenames.
+
+`control` copies only the fixture into the target. `treatment` and `candidate` copy the same fixture and install the requested adapter along with its shared toolkit assets. For every condition, the harness writes baseline metadata to the adjacent `<target>.repo-knowledge-eval-baseline.json` sidecar. The sidecar records the condition, case/source revisions, agent and host version, model version, reasoning configuration, Repository Knowledge revision, and trial number. Missing or invalid conditions fail before the output directory or sidecar is created.
 
 Run the exact printed neutral prompt in each target. Do not show the benchmark rubric or expected trace to the agent. Randomize or alternate condition order when conducting multiple trials to reduce ordering effects.
 
 ## Grading and immutable results
 
-The deterministic grader checks objective facts and protected files in both conditions. It cannot establish that prose is coherent, correct, or useful. A deterministic pass remains `pending_semantic_review`; it becomes a semantic pass only when a reviewer explicitly supplies a status, score, and identity.
+The deterministic grader checks objective facts and protected files in every condition. A deterministic pass remains `pending_semantic_review` until a reviewer supplies a semantic status, score, and identity.
 
 After the run, preserve the changed output or patch as a regular file. For example:
 

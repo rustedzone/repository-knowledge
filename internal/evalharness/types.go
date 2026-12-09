@@ -7,6 +7,7 @@ const (
 	ConditionConformance = "conformance"
 	ConditionControl     = "control"
 	ConditionTreatment   = "treatment"
+	ConditionCandidate   = "candidate"
 )
 
 type Spec struct {

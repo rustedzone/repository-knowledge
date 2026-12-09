@@ -98,6 +98,7 @@ The toolkit can help agents verify claims; it cannot guarantee that an agent rea
 | `scan`, `audit`, `rebuild` | Discover repository structure, find knowledge gaps, and propose a generated inventory. |
 | `coverage-check`, `coverage-stamp` | Check an optional semantic coverage report and snapshot cited evidence after review. |
 | `impact`, `acknowledge`, `validate-doc-impact` | Classify changes and record or validate documentation-impact decisions. |
+| `change-context` | Experimental read-only shortlist of capability guides and source evidence for a proposed change or Git diff. |
 | `hook-context`, `preflight-activate` | Supply agent context and activate an optional strict session. |
 | `evidence-run`, `evidence-report` | Bind checks, source references, and documentation decisions to current worktree content. |
 

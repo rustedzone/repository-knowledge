@@ -186,6 +186,25 @@ func dispatch(arguments []string, stdin io.Reader, stderr io.Writer) (commandOut
 			exitCode = 1
 		}
 		return commandOutcome{value: value, exitCode: exitCode, json: *jsonOutput}, err
+	case "change-context":
+		flags := newFlagSet(command, stderr)
+		target := flags.String("target", ".", "repository root")
+		base := flags.String("base", "", "base Git object ID")
+		head := flags.String("head", "", "head Git object ID")
+		jsonOutput := flags.Bool("json", false, "emit machine-readable output")
+		var paths, capabilities stringList
+		flags.Var(&paths, "path", "repository-relative working-tree path; repeatable")
+		flags.Var(&capabilities, "capability", "declared capability ID; repeatable")
+		if err := flags.Parse(args); err != nil {
+			return commandOutcome{json: *jsonOutput}, err
+		}
+		if len(flags.Args()) != 0 {
+			return commandOutcome{json: *jsonOutput}, fmt.Errorf("change-context takes no positional arguments")
+		}
+		value, err := toolkit.ChangeContext(toolkit.ChangeContextOptions{
+			Root: *target, Base: *base, Head: *head, Paths: paths, Capabilities: capabilities,
+		})
+		return commandOutcome{value: value, json: *jsonOutput}, err
 	case "hook-context":
 		flags := newFlagSet(command, stderr)
 		target := flags.String("target", ".", "repository path or a path nested below it")
@@ -416,5 +435,5 @@ func summarize(command string, value any) string {
 func printUsage(output io.Writer) {
 	name := filepath.Base(os.Args[0])
 	fmt.Fprintf(output, "Usage: %s <command> [options]\n\n", name)
-	fmt.Fprintln(output, "Commands: install, update, self-update, scan, coverage-check, coverage-stamp, coverage-impact, doctor, audit, rebuild, impact, acknowledge, validate-doc-impact, hook-context, preflight-activate, preflight-gate, evidence-run, evidence-report, version")
+	fmt.Fprintln(output, "Commands: install, update, self-update, scan, coverage-check, coverage-stamp, coverage-impact, change-context, doctor, audit, rebuild, impact, acknowledge, validate-doc-impact, hook-context, preflight-activate, preflight-gate, evidence-run, evidence-report, version")
 }

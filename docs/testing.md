@@ -75,7 +75,7 @@ Use fresh output directories for repeated trials. Track first-attempt `pass@1`; 
 
 ### Outcome benchmarks
 
-Outcome benchmarks use a neutral prompt and explicit conditions. `control` copies only the fixture and leaves no experiment marker inside the target; `treatment` installs only the requested adapter. Both conditions record their baseline in an adjacent sidecar. Model and reasoning metadata are required, and both conditions must use the same values and trial number:
+Outcome benchmarks use a neutral prompt and explicit conditions. `control` copies only the fixture. `treatment` and `candidate` install the requested adapter. Each trial records its condition in an adjacent sidecar. For a comparison, use the same model, reasoning, and trial number:
 
 ```bash
 go run ./cmd/repo-knowledge-eval prepare \
@@ -105,7 +105,7 @@ go run ./cmd/repo-knowledge-eval prepare \
 
 Run the printed prompt independently in each target, preserve each patch or output archive, and grade with `--family benchmark`. Do not expose the rubric or expected trace before the reviewer scores the output. Recording with `--results evals/results --run-date <YYYY-MM-DD> --duration <duration> --artifact <file>` uses exclusive-create semantics and accepts failed as well as successful trials. See [`evals/README.md`](../evals/README.md) for the complete paired workflow and result schema.
 
-Harness tests verify that invalid or missing conditions write nothing, control has no toolkit assets, treatment installs only the requested adapter, fixture application files are identical, metadata survives grading, protected-source checks run under both conditions, failed trials can be recorded, and existing result paths cannot be overwritten. A deterministic pass remains pending until semantic status, score, and reviewer are supplied explicitly.
+Harness tests verify that invalid or missing conditions write nothing, control has no toolkit assets, treatment installs only the requested adapter, fixture application files are identical, metadata survives grading, protected-source checks run under every condition, failed trials can be recorded, and existing result paths cannot be overwritten. A deterministic pass remains pending until semantic status, score, and reviewer are supplied explicitly.
 
 ### Docs-only reconciliation
 

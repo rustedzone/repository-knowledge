@@ -43,6 +43,8 @@ For ordinary source changes, inspect and update only affected report rows when t
 
 For docs-only review, use the diff to decide whether the edit changes a claim or route before opening the coverage report. For substantive edits, identify affected units by the changed claims and routes. A spec may restate an uncited gap while the existing row and capability routes still hold. If the spec says a gap closed, verify the implementation, tests, or effective configuration that would establish closure before changing the affected row. Keep unrelated improvements outside the diff review.
 
+Use `repo-knowledge coverage-impact --worktree` for the final local diff. Review uncited additions against the relevant trace and refresh only affected rows after inspecting the source. The check defaults to `HEAD` as its base. Use `--base <full-object-id>` when the task already has commits. A stale affected citation fails the command even with CI coverage enforcement off. Review advisory findings before handoff.
+
 CI runs `coverage-impact` against the committed base and head when `ci.coverage_enforcement` is `advisory` or `changed`. It checks the current digest of every changed cited file and every new or edited citation; a deleted or renamed cited path must be reconciled. It reports an added uncited material file as advisory. `changed` blocks stale or missing affected citations and requires an existing report; `advisory` reports those findings without blocking. `off` is the compatibility default. Unchanged baseline citations are outside this diff-scoped gate, so use the full `coverage-check` when a repository-wide mechanical audit is required. A missing report stays `not_assessed` in advisory mode.
 
 ## When to request a full rescan

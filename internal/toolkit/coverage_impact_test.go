@@ -59,6 +59,66 @@ func TestCoverageImpactRequiresCurrentChangedEvidence(t *testing.T) {
 	}
 }
 
+func TestCoverageImpactWorktreeChecksBeforeCommit(t *testing.T) {
+	root, _ := coverageImpactFixture(t)
+	configPath := filepath.Join(root, ".repo-knowledge", "repository.json")
+	config, err := readJSON[RepositoryConfig](configPath, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config.CI.CoverageEnforcement = "off"
+	if err := writeJSON(configPath, config); err != nil {
+		t.Fatal(err)
+	}
+	base := commitAll(t, root, "disable CI coverage enforcement")
+	source := filepath.Join(root, "internal", "approval.go")
+	mustWrite(t, source, "package internal\nfunc Approve() { println(\"staged\") }\n")
+	if _, err := runGit(root, true, "add", "--", "internal/approval.go"); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, source, "package internal\nfunc Approve() { println(\"working tree\") }\n")
+	newPath := "internal/new evidence.go"
+	newFile := filepath.Join(root, filepath.FromSlash(newPath))
+	mustWrite(t, newFile, "package internal\nfunc NewEvidence() {}\n")
+	result, err := CoverageImpactWorktree(root, "")
+	if err != nil || result.Status != "fail" || result.Base != base || !coverageImpactFinding(result, "stale-changed-evidence", "internal/approval.go") || !coverageImpactFinding(result, "uncited-added-file", newPath) {
+		t.Fatalf("stale working-tree coverage = %+v, err=%v", result, err)
+	}
+	reportPath := filepath.Join(root, semanticCoveragePath)
+	report, err := readJSON[SemanticCoverage](reportPath, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report.Units[0].Evidence[0].SHA256, err = sha256File(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	digest, err := sha256File(newFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report.Units[0].Evidence = append(report.Units[0].Evidence, CoverageEvidence{Path: newPath, Symbol: "NewEvidence", SHA256: digest})
+	if err := writeJSON(reportPath, report); err != nil {
+		t.Fatal(err)
+	}
+	result, err = CoverageImpactWorktree(root, "")
+	if err != nil || result.Status != "pass" {
+		t.Fatalf("current working-tree coverage = %+v, err=%v", result, err)
+	}
+	if err := os.Remove(reportPath); err != nil {
+		t.Fatal(err)
+	}
+	result, err = CoverageImpactWorktree(root, base)
+	if err != nil || result.Status != "fail" || !coverageImpactFinding(result, "missing-report", "") {
+		t.Fatalf("removed working-tree coverage = %+v, err=%v", result, err)
+	}
+	commitAll(t, root, "remove coverage baseline")
+	result, err = CoverageImpactWorktree(root, "")
+	if err != nil || result.Status != "not_assessed" {
+		t.Fatalf("absent working-tree coverage = %+v, err=%v", result, err)
+	}
+}
+
 func TestCoverageImpactIgnoresUnchangedBaselineDrift(t *testing.T) {
 	root, _ := coverageImpactFixture(t)
 	legacy := filepath.Join(root, "internal", "legacy.go")

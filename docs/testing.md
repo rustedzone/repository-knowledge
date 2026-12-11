@@ -12,7 +12,9 @@ This runs all Go tests, `go vet`, and `gofmt` verification. To build every relea
 make release
 ```
 
-The coverage-impact regression uses committed Git base/head fixtures. It covers changed evidence, new citations, renamed cited files, missing reports, untouched baseline drift, advisory mode, and installed batch hash helpers. For a manual CI smoke test, set `ci.coverage_enforcement` to `changed` in a disposable installed repository, commit a cited source edit without updating its coverage digest, and run `repo-knowledge coverage-impact --target <repo> --base <base-sha> --head <head-sha> --json`; expect exit 1. Review the source, update the affected row using the installed hash helper, commit, and expect exit 0. The optional full `coverage-check` remains a separate advisory job.
+Coverage-impact regressions use Git fixtures to check changed evidence, new citations, renamed cited files, missing reports, untouched baseline drift, advisory mode, and installed batch hash helpers. The working-tree fixture verifies that a staged source edit with further unstaged changes uses the current file contents, an untracked addition prompts review, and updating the affected coverage rows clears the findings before commit.
+
+For a manual CI smoke test, set `ci.coverage_enforcement` to `changed` in a disposable installed repository, commit a cited source edit with its old coverage digest, and run `repo-knowledge coverage-impact --target <repo> --base <base-sha> --head <head-sha> --json`. Expect exit 1. Review the source, update the affected row using the installed hash helper, commit, and expect exit 0.
 
 `TestAuditScanFreshnessUsesInventory` covers a snapshot-only commit, staged and committed documentation edits, a staged root-file edit, and read-only audit behavior. It also checks that an older snapshot can detect module drift without a root-file fingerprint.
 

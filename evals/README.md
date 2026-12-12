@@ -66,7 +66,7 @@ go run ./cmd/repo-knowledge-eval prepare \
   --agent-version codex-desktop-2026.09 \
   --model-version gpt-5.6-sol \
   --reasoning high \
-  --repository-knowledge-revision v0.14.2 \
+  --repository-knowledge-revision v0.15.0 \
   --trial 1
 
 go run ./cmd/repo-knowledge-eval prepare \
@@ -78,11 +78,11 @@ go run ./cmd/repo-knowledge-eval prepare \
   --agent-version codex-desktop-2026.09 \
   --model-version gpt-5.6-sol \
   --reasoning high \
-  --repository-knowledge-revision v0.14.2 \
+  --repository-knowledge-revision v0.15.0 \
   --trial 1
 ```
 
-Use the released version being evaluated, or replace `v0.14.2` with the exact candidate commit for an unreleased build. Keep that value identical across the pair.
+Use the released version being evaluated, or replace `v0.15.0` with the exact candidate commit for an unreleased build. Keep that value identical across the pair.
 
 To compare a candidate with the released treatment, run `prepare --condition candidate` from a harness built with the candidate's embedded adapter assets. Pass the exact candidate revision via `--repository-knowledge-revision` and ensure the candidate CLI is on the trial's PATH. Keep fixture, host, model, reasoning, and trial number matched to treatment. Candidate results have their own condition in the baseline and immutable filenames.
 

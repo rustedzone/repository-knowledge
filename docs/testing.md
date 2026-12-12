@@ -89,7 +89,7 @@ go run ./cmd/repo-knowledge-eval prepare \
   --agent-version codex-desktop-2026.09 \
   --model-version gpt-5.6-sol \
   --reasoning high \
-  --repository-knowledge-revision v0.14.2 \
+  --repository-knowledge-revision v0.15.0 \
   --trial 1
 
 go run ./cmd/repo-knowledge-eval prepare \
@@ -101,7 +101,7 @@ go run ./cmd/repo-knowledge-eval prepare \
   --agent-version codex-desktop-2026.09 \
   --model-version gpt-5.6-sol \
   --reasoning high \
-  --repository-knowledge-revision v0.14.2 \
+  --repository-knowledge-revision v0.15.0 \
   --trial 1
 ```
 
@@ -128,7 +128,7 @@ Review the tool trace and final decision together. Count shell calls and disting
 make build
 TARGET_REPOSITORY="$(mktemp -d)"
 git -C "${TARGET_REPOSITORY}" init
-./repo-knowledge install --target "${TARGET_REPOSITORY}" --all-agents --source local --ref v0.14.2
+./repo-knowledge install --target "${TARGET_REPOSITORY}" --all-agents --source local --ref v0.15.0
 ./repo-knowledge doctor --target "${TARGET_REPOSITORY}"
 ./repo-knowledge scan --target "${TARGET_REPOSITORY}"
 ./repo-knowledge rebuild --target "${TARGET_REPOSITORY}"

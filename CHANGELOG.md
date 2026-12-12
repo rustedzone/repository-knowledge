@@ -4,6 +4,17 @@ All notable changes follow Keep a Changelog. Versions follow Semantic Versioning
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-12
+
+### Added
+
+- Experimental `change-context` resolves capability routes, evidence paths, and file digests from a Git diff or a local proposal. It reports unmapped paths for source review.
+- `coverage-impact --worktree` checks affected ledger citations against local changes, including untracked files. It fails stale or missing affected citations and flags uncited material additions for review.
+
+### Changed
+
+- The repository skill now checks the final diff for affected capability routes and ledger entries before handoff. The installed hash helpers support reconciliation when the local CLI is unavailable.
+
 ## [0.14.2] - 2026-12-07
 
 ### Changed

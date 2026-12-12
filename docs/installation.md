@@ -59,7 +59,7 @@ repo-knowledge install \
   --target /path/to/service-repository \
   --agent codex \
   --source https://github.com/rustedzone/repository-knowledge \
-  --ref v0.14.2
+  --ref v0.15.0
 ```
 
 Select Claude Code, Antigravity IDE, or Cursor with their canonical names:
@@ -212,7 +212,7 @@ If the installed binary predates `self-update`, download and verify the new rele
 repo-knowledge update \
   --target /path/to/service-repository \
   --source https://github.com/rustedzone/repository-knowledge \
-  --ref v0.14.2
+  --ref v0.15.0
 ```
 
 When `--agent` and `--all-agents` are omitted, `update` keeps the adapter selection recorded by the existing installation. Supply one or more `--agent` options to select a subset, or `--all-agents` to switch the installation to every currently supported adapter. Unmodified obsolete toolkit-managed adapter files are removed, modified obsolete files are preserved and reported, and consumer-owned instructions remain untouched.
@@ -239,14 +239,14 @@ permissions:
 
 jobs:
   documentation-impact:
-    uses: rustedzone/repository-knowledge/.github/workflows/documentation-check.yml@v0.14.2
+    uses: rustedzone/repository-knowledge/.github/workflows/documentation-check.yml@v0.15.0
     with:
-      toolkit-version: v0.14.2
+      toolkit-version: v0.15.0
       enforcement: advisory
       # semantic-coverage: true  # optional advisory JSON artifact
 ```
 
-Update `uses` and `toolkit-version` together. The workflow ref selects the CI orchestration; `toolkit-version` selects the checksummed and attested binary plus `repo-knowledge-github-adapter.sh` from GitHub Releases. The example uses the convenient release tag. Organizations requiring immutable workflow references should replace `@v0.14.2` with the full commit SHA for that release while retaining `toolkit-version: v0.14.2`.
+Update `uses` and `toolkit-version` together. The workflow ref selects the CI orchestration; `toolkit-version` selects the checksummed and attested binary plus `repo-knowledge-github-adapter.sh` from GitHub Releases. The example uses the convenient release tag. Organizations requiring immutable workflow references should replace `@v0.15.0` with the full commit SHA for that release while retaining `toolkit-version: v0.15.0`.
 
 The reusable workflow:
 
@@ -274,12 +274,12 @@ Add this to the consuming `.gitlab-ci.yml`:
 ```yaml
 include:
   - project: engineering/repository-knowledge
-    ref: v0.14.2
+    ref: v0.15.0
     file: /adapters/gitlab/documentation-check.yml
 
 variables:
   REPO_KNOWLEDGE_TOOLKIT_PROJECT_ID: "12345"
-  REPO_KNOWLEDGE_TOOLKIT_VERSION: v0.14.2
+  REPO_KNOWLEDGE_TOOLKIT_VERSION: v0.15.0
   REPO_KNOWLEDGE_ENFORCEMENT: advisory
   # REPO_KNOWLEDGE_SEMANTIC_COVERAGE: "true"  # optional advisory artifact
 ```

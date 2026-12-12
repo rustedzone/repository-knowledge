@@ -174,13 +174,23 @@ func dispatch(arguments []string, stdin io.Reader, stderr io.Writer) (commandOut
 	case "coverage-impact":
 		flags := newFlagSet(command, stderr)
 		target := flags.String("target", ".", "repository root")
-		base := flags.String("base", "", "base Git object ID")
+		base := flags.String("base", "", "base Git object ID (defaults to HEAD with --worktree)")
 		head := flags.String("head", "", "head Git object ID")
+		worktree := flags.Bool("worktree", false, "check local changes, including untracked files")
 		jsonOutput := flags.Bool("json", false, "emit machine-readable JSON")
 		if err := flags.Parse(args); err != nil {
 			return commandOutcome{json: *jsonOutput}, err
 		}
-		value, err := toolkit.CoverageImpact(*target, *base, *head)
+		var value toolkit.CoverageImpactResult
+		var err error
+		if *worktree {
+			if *head != "" {
+				return commandOutcome{json: *jsonOutput}, fmt.Errorf("--worktree and --head are mutually exclusive")
+			}
+			value, err = toolkit.CoverageImpactWorktree(*target, *base)
+		} else {
+			value, err = toolkit.CoverageImpact(*target, *base, *head)
+		}
 		exitCode := 0
 		if value.Status == "fail" {
 			exitCode = 1

@@ -56,11 +56,14 @@ After implementation:
 - validate the actual diff and behavior;
 - do not claim completion without naming the changed files and the checks actually run;
 - reassess which claims and routes changed and apply the same docs-only reconciliation to the final diff;
+- review added, renamed, and deleted material paths for affected capability routes. Update `docs/index.md` and `.repo-knowledge/repository.json` when their evidence anchors or routes change. Reconcile affected entries in an existing `.repo-knowledge/semantic-coverage.json`, including reviewed hashes;
 - update only meaningfully affected documentation, following the proportional post-change depth check in [references/documentation-quality.md](references/documentation-quality.md);
 - for each material behavior change, explain the trigger, changed rule or flow, observable outcome, and important failure or downstream consequence from inspected evidence; a feature label or file list alone is insufficient;
 - review diagrams in affected guides against the new flow, boundary, or state; add or revise a compact diagram before detailed prose when it helps readers form the mental model;
 - preserve requirement-only and historical content unless the user explicitly changes it;
 - report either `documentation impact: required` with the reconciled files, or `documentation impact: not required` with a concrete reason.
+
+Before handing off a material change, run `repo-knowledge coverage-impact --worktree` if the installed CLI supports `--worktree`. If the task includes commits, pass `--base <full-object-id>` for the start of the task diff. Resolve stale or missing affected citations before completion. Review each `uncited-added-file` finding for relevance to the affected capability and update its routing or coverage where the evidence warrants it. Without this command, do the same review from the diff and compare affected citations using the installed hash helper. An absent baseline permits routine reconciliation without creating a report. Report which ledger entries you reconciled or why the existing entries still apply. Do this before recording the final strict verification because changing the ledger changes the verification fingerprint.
 
 When an active strict-preflight token is available, run relevant checks through the direct-execution wrapper (arguments after `--` are executed without an implicit shell):
 

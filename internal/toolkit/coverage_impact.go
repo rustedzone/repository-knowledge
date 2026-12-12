@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
@@ -89,6 +90,36 @@ func CoverageImpact(root, base, head string) (CoverageImpactResult, error) {
 		result.Status = "skipped"
 		return result, nil
 	}
+	return checkCoverageImpact(root, result, func(path string) ([]byte, bool, error) {
+		return coverageGitFile(root, head, path)
+	})
+}
+
+// CoverageImpactWorktree checks local evidence before it has been committed.
+// A repository without a coverage baseline can still use routine reconciliation.
+func CoverageImpactWorktree(root, base string) (CoverageImpactResult, error) {
+	result := CoverageImpactResult{SchemaVersion: "1.0", Base: base, Enforcement: "changed", Findings: []CoverageImpactFinding{}}
+	root, err := filepath.Abs(root)
+	if err != nil {
+		return result, fmt.Errorf("resolve repository root: %w", err)
+	}
+	if result.Base == "" {
+		result.Base = currentCommit(root)
+	}
+	if !gitObjectID(result.Base) {
+		return result, fmt.Errorf("working-tree coverage impact requires a base Git object ID or a committed HEAD")
+	}
+	if _, err := runGit(root, true, "cat-file", "-e", result.Base+"^{tree}"); err != nil {
+		return result, fmt.Errorf("coverage impact Git tree %s is unavailable: %w", result.Base, err)
+	}
+	return checkCoverageImpact(root, result, func(path string) ([]byte, bool, error) {
+		return coverageWorktreeFile(root, path)
+	})
+}
+
+func checkCoverageImpact(root string, result CoverageImpactResult, readCurrent func(string) ([]byte, bool, error)) (CoverageImpactResult, error) {
+	mode := result.Enforcement
+	base, head := result.Base, result.Head
 	addInvalidReport := func(message string) {
 		severity := "advisory"
 		result.Status = "advisory"
@@ -99,6 +130,38 @@ func CoverageImpact(root, base, head string) (CoverageImpactResult, error) {
 		result.Findings = append(result.Findings, CoverageImpactFinding{ID: "invalid-report", Severity: severity, Message: message})
 	}
 
+	reportBytes, exists, err := readCurrent(semanticCoveragePath)
+	if err != nil {
+		return result, err
+	}
+	if !exists {
+		result.Status = "not_assessed"
+		required := mode == "changed"
+		if head == "" {
+			_, required, err = coverageGitFile(root, base, semanticCoveragePath)
+			if err != nil {
+				return result, err
+			}
+		}
+		if required {
+			result.Status = "fail"
+			result.Findings = append(result.Findings, CoverageImpactFinding{ID: "missing-report", Severity: "error", Message: "coverage enforcement requires " + semanticCoveragePath})
+		}
+		return result, nil
+	}
+	var report SemanticCoverage
+	if err := json.Unmarshal(reportBytes, &report); err != nil {
+		addInvalidReport("parse current semantic coverage: " + err.Error())
+		return result, nil
+	}
+	if err := validateCoverageImpactReport(report); err != nil {
+		addInvalidReport(err.Error())
+		return result, nil
+	}
+	baseBytes, baseExists, err := coverageGitFile(root, base, semanticCoveragePath)
+	if err != nil {
+		return result, err
+	}
 	changes, err := coverageGitChanges(root, base, head)
 	if err != nil {
 		return result, err
@@ -109,31 +172,6 @@ func CoverageImpact(root, base, head string) (CoverageImpactResult, error) {
 		if change.oldPath != "" {
 			changed[change.oldPath] = true
 		}
-	}
-	reportBytes, exists, err := coverageGitFile(root, head, semanticCoveragePath)
-	if err != nil {
-		return result, err
-	}
-	if !exists {
-		result.Status = "not_assessed"
-		if mode == "changed" {
-			result.Status = "fail"
-			result.Findings = append(result.Findings, CoverageImpactFinding{ID: "missing-report", Severity: "error", Message: "coverage enforcement requires .repo-knowledge/semantic-coverage.json at head"})
-		}
-		return result, nil
-	}
-	var report SemanticCoverage
-	if err := json.Unmarshal(reportBytes, &report); err != nil {
-		addInvalidReport("parse semantic coverage at head: " + err.Error())
-		return result, nil
-	}
-	if err := validateCoverageImpactReport(report); err != nil {
-		addInvalidReport(err.Error())
-		return result, nil
-	}
-	baseBytes, baseExists, err := coverageGitFile(root, base, semanticCoveragePath)
-	if err != nil {
-		return result, err
 	}
 	var baseReport SemanticCoverage
 	if baseExists {
@@ -158,7 +196,7 @@ func CoverageImpact(root, base, head string) (CoverageImpactResult, error) {
 		}
 		digest, known := hashes[citation.path]
 		if !known && !missing[citation.path] {
-			content, found, readErr := coverageGitFile(root, head, citation.path)
+			content, found, readErr := readCurrent(citation.path)
 			if readErr != nil {
 				severity := "advisory"
 				if mode == "changed" {
@@ -193,7 +231,12 @@ func CoverageImpact(root, base, head string) (CoverageImpactResult, error) {
 			})
 		}
 	}
-	rules, err := coverageRulesAtHead(root, head)
+	var rules ImpactRules
+	if head == "" {
+		rules, err = loadRules(root)
+	} else {
+		rules, err = coverageRulesAtHead(root, head)
+	}
 	if err != nil {
 		return result, err
 	}
@@ -255,7 +298,11 @@ func coverageGitFile(root, revision, path string) ([]byte, bool, error) {
 }
 
 func coverageGitChanges(root, base, head string) ([]coverageChange, error) {
-	output, err := exec.Command("git", "-C", root, "diff", "--name-status", "-z", "--find-renames", base, head).Output()
+	args := []string{"-C", root, "diff", "--name-status", "-z", "--find-renames", "--no-relative", base}
+	if head != "" {
+		args = append(args, head)
+	}
+	output, err := exec.Command("git", append(args, "--")...).Output()
 	if err != nil {
 		return nil, fmt.Errorf("read coverage Git diff: %w", err)
 	}
@@ -279,7 +326,37 @@ func coverageGitChanges(root, base, head string) ([]coverageChange, error) {
 		}
 		changes = append(changes, change)
 	}
+	if head == "" {
+		untracked, err := runGit(root, true, "ls-files", "--others", "--exclude-standard", "--full-name", "-z")
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range strings.Split(strings.TrimSuffix(untracked, "\x00"), "\x00") {
+			if name != "" {
+				changes = append(changes, coverageChange{status: "A", path: name})
+			}
+		}
+	}
 	return changes, nil
+}
+
+func coverageWorktreeFile(root, name string) ([]byte, bool, error) {
+	path, err := repositoryPath(root, name, "working-tree coverage path")
+	if err != nil {
+		return nil, false, err
+	}
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, false, fmt.Errorf("working-tree coverage requires a regular file: %q", name)
+	}
+	content, err := os.ReadFile(path)
+	return content, err == nil, err
 }
 
 func coverageCitations(report SemanticCoverage) []coverageCitation {
@@ -301,12 +378,12 @@ func coverageCitations(report SemanticCoverage) []coverageCitation {
 
 func validateCoverageImpactReport(report SemanticCoverage) error {
 	if report.SchemaVersion != "1.0" || (report.Scope != "full" && report.Scope != "partial") || report.Units == nil {
-		return fmt.Errorf("semantic coverage report at head has invalid version, scope, or units")
+		return fmt.Errorf("semantic coverage report has invalid version, scope, or units")
 	}
 	seen := make(map[string]bool)
 	for _, unit := range report.Units {
 		if unit.ID == "" || seen[unit.ID] {
-			return fmt.Errorf("semantic coverage report at head has a missing or duplicate unit id")
+			return fmt.Errorf("semantic coverage report has a missing or duplicate unit id")
 		}
 		seen[unit.ID] = true
 		for _, citation := range coverageCitations(SemanticCoverage{Units: []CoverageUnit{unit}}) {

@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.0",
+  "toolkit_version": "0.15.1",
+  "source": "https://github.com/rustedzone/repository-knowledge",
+  "ref": "v0.15.1",
+  "installed_at": "2026-12-13T13:19:41Z",
+  "agent_adapters": [
+    "codex"
+  ],
+  "preflight_modes": {
+    "codex": "observe"
+  },
+  "preflight_context": "full",
+  "managed_files": [
+    {
+      "path": ".agents/skills/repository-knowledge/SKILL.md",
+      "sha256": "c17ff290ccf82137721469ce851319cc5fdafdfb0e6fba24ac387d88a2467d9b"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/references/binary-bootstrap.md",
+      "sha256": "bc0c45eccecbdeac4b0c842550434d383a9bb4e3e41154c3f253bbb110612b0e"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/references/clear-writing.md",
+      "sha256": "77a99dfd54e14e1be7da8eb2e68715c578879237037fe070e49786a2a582fa74"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/references/documentation-generation.md",
+      "sha256": "3db4a5a915b241092b65d654670f788d8a6e12b228f41ed2a5c6aaa4b299ef3c"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/references/documentation-quality.md",
+      "sha256": "59dfc2f909e0285cf22b77227fff5f796b347d5a172ec6b7731987cf3a9088bf"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/references/operations.md",
+      "sha256": "1c2468be33604876a853c9081edf584e9e755c0fd70a015203d3df1bd95cc572"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/references/repository-type-profiles.md",
+      "sha256": "61184763c9b540d82131d7abfd47abe948fd1c4ca62fe09933aaf83a6d814c97"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/references/semantic-coverage.md",
+      "sha256": "ba467dd54d1e930134464c6035e016ccc2c2adc5229fdd8cd2c5ff1481f0cf8d"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/references/source-of-truth.md",
+      "sha256": "70199cd89d99c48decaa90c1f7de184c184757e174a3c0b4ed7270ddda78ebe0"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/scripts/install-binary.ps1",
+      "sha256": "193dae145b05849e8ffde07419bbcd247dfd57ebb48673304c250985200a120b"
+    },
+    {
+      "path": ".agents/skills/repository-knowledge/scripts/install-binary.sh",
+      "sha256": "8a59c796d05d77c3ed2308f0a17860d4df3c488ee838c4f7d4abd86706d5611d"
+    },
+    {
+      "path": ".repo-knowledge/policy/contract.json",
+      "sha256": "6f7c4e4f0f3f79278cf7d61e5b8aec6a7903b7eba648363e71f62952d5d8494e"
+    },
+    {
+      "path": ".repo-knowledge/policy/default-impact-rules.json",
+      "sha256": "905af200e2b8d4e63d6bba42103175c4a5706118d1ef0efe5be9347b3c2346e4"
+    },
+    {
+      "path": ".repo-knowledge/policy/default-invariants.json",
+      "sha256": "20b5c1b4bc5130572f15495f2e178d8e138e7fca6c9fcb64aa42199c3aa8a96d"
+    },
+    {
+      "path": ".repo-knowledge/schemas/contract.schema.json",
+      "sha256": "0c72365b381cfe32a75577a008462696e6dfbc07aae7a0b74df1df88cd0d198e"
+    },
+    {
+      "path": ".repo-knowledge/schemas/doc-impact.schema.json",
+      "sha256": "8ef7cb177bf6fff2c023bc7911ab368ab867f1d29d7f4f85ae4581d2bc4d3dd2"
+    },
+    {
+      "path": ".repo-knowledge/schemas/repository.schema.json",
+      "sha256": "3390b350a64e4a025a6d1e70f36d599603e1d620d1deae9027c153639c60116d"
+    },
+    {
+      "path": ".repo-knowledge/schemas/semantic-coverage.schema.json",
+      "sha256": "c2db2bb024556e4d4e0e87b9aaabde5ea9757a9a2d75fa0939cf943f4d0dddae"
+    },
+    {
+      "path": ".repo-knowledge/schemas/work-evidence.schema.json",
+      "sha256": "7e053f8d3ba1ca8564d2c2144267000a4d3d5444b1fdf8e903986fe67d05dabf"
+    },
+    {
+      "path": ".repo-knowledge/tools/coverage-hashes.ps1",
+      "sha256": "fcbc74e0fab901e4565a48697e9e4152a1650924b5e8adca0c9f0d5ff8ce81b8"
+    },
+    {
+      "path": ".repo-knowledge/tools/coverage-hashes.sh",
+      "sha256": "977ef6bd6afb7d8fafa737b7af91b0c5504361679e65fc2cb98448e6d10de176"
+    }
+  ],
+  "ownership": {
+    "all_other_repository_knowledge": "owned by the consuming repository",
+    "managed_agent_hook_entries": "merged in place; unrelated hook configuration is preserved",
+    "managed_codex_agents_block": "replaced in place; other AGENTS.md content is preserved",
+    "managed_files": "replaced by repo-knowledge update"
+  }
+}

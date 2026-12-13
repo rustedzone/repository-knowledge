@@ -1,0 +1,29 @@
+{
+  "$schema": "schemas/repository.schema.json",
+  "capabilities": [
+    {
+      "id": "approval-lifecycle",
+      "documentation": [
+        "docs/domains-and-capabilities.md"
+      ],
+      "evidence": [
+        "internal/domain/approval.go",
+        "internal/domain/approval_test.go"
+      ]
+    }
+  ],
+  "ci": {
+    "coverage_enforcement": "off",
+    "enforcement": "advisory"
+  },
+  "documentation": {
+    "generated_inventory": "docs/repository-inventory.md",
+    "index": "docs/index.md"
+  },
+  "repository": {
+    "kind": "service",
+    "name": "consumer",
+    "owners": []
+  },
+  "schema_version": "1.0"
+}

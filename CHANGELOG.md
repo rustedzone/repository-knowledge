@@ -4,6 +4,16 @@ All notable changes follow Keep a Changelog. Versions follow Semantic Versioning
 
 ## [Unreleased]
 
+### Security
+
+- Require authenticated GitHub release manifests and artifact attestations before executing a downloaded binary or GitHub CI adapter.
+- Confine native preflight reads to the installed repository and cap each input at 1 MiB. Strict sessions now include the installation manifest in their fingerprint and require reactivation after upgrading.
+
+### Changed
+
+- Stage and verify GitHub releases as drafts before the release owner publishes an immutable prerelease. See the [release and rollout runbook](docs/release-rollout.md) for the first verified upgrade and promotion steps.
+- Require Go 1.26 for source builds and use Go 1.26.12 to build release binaries.
+
 ## [0.15.0] - 2026-12-12
 
 ### Added

@@ -17,6 +17,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Go
@@ -29,7 +30,13 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          set -euo pipefail
           test "${RELEASE_TAG}" = "v$(tr -d '\n' < VERSION)"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main || {
+            echo "Release tags must identify a commit on main." >&2
+            exit 1
+          }
           make check
 
       - name: Build release artifacts
@@ -44,7 +51,7 @@ jobs:
           retention-days: 1
 
   publish:
-    name: Attest and publish release artifacts
+    name: Attest and stage release artifacts
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -58,14 +65,37 @@ jobs:
           name: release-artifacts
           path: dist
 
+      - name: Check transferred release checksums
+        working-directory: dist
+        run: sha256sum --check --strict SHA256SUMS
+
       - name: Attest release artifacts
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*
 
-      - name: Publish GitHub release
+      - name: Create and verify prerelease draft
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "${RELEASE_TAG}" dist/* --verify-tag --generate-notes
+        run: |
+          set -euo pipefail
+          local_assets=$(cd dist && sha256sum -- * | LC_ALL=C sort)
+          gh release create "${RELEASE_TAG}" dist/* --verify-tag --generate-notes \
+            --draft --prerelease --latest=false
+          draft=$(gh release view "${RELEASE_TAG}" --json tagName,isDraft,isPrerelease,assets)
+          if ! jq -e --arg tag "${RELEASE_TAG}" \
+            '.tagName == $tag and .isDraft and .isPrerelease and
+             all(.assets[]; .state == "uploaded" and ((.digest // "") | test("^sha256:[0-9a-f]{64}$")))' \
+            <<< "$draft" >/dev/null; then
+            echo "Expected a prerelease draft with fully uploaded SHA-256 assets." >&2
+            exit 1
+          fi
+          uploaded_assets=$(jq -r '.assets[] | "\(.digest | ltrimstr("sha256:"))  \(.name)"' \
+            <<< "$draft" | LC_ALL=C sort)
+          if [[ "$local_assets" != "$uploaded_assets" ]]; then
+            echo "Draft assets do not match the attested build. Leave the release in draft." >&2
+            exit 1
+          fi
+          echo "Verified the uploaded assets. A release owner can publish this draft as a prerelease."

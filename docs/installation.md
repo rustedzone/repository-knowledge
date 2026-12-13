@@ -5,7 +5,7 @@
 - A released `repo-knowledge` executable for the current OS and architecture.
 - Git for diff analysis and efficient tracked-file fingerprints.
 
-Consumers do not need Go, Python, or third-party packages. Building the toolkit from source requires the Go version declared by `go.mod` or newer.
+Consumers do not need Go or Python to run a prebuilt binary. GitHub bootstrap and self-update require an authenticated GitHub CLI (`gh`) that supports `gh attestation verify` with `--source-ref` and `--signer-workflow`. Manual skill workflows can run without either the toolkit binary or `gh`. Building the toolkit from source requires the Go version declared by `go.mod` or newer.
 
 ## Release artifacts
 
@@ -22,16 +22,28 @@ LICENSE
 SHA256SUMS
 ```
 
-Download the matching executable, license, and checksum file from the pinned release. Verify the checksum before placing the executable on `PATH`. Retain the license with redistributed binaries.
+Download the matching executable, license, and checksum file from the pinned release. Verify the signed checksum manifest, match the exact platform filename to its digest, and verify the binary's provenance before executing it or placing it on `PATH`. Retain the license with redistributed binaries.
 
-GitHub release artifacts also receive build-provenance attestations. After downloading an artifact, verify both its checksum and attestation:
+For example, verify the macOS ARM64 artifact of `v0.15.0` in a clean download directory:
 
 ```bash
-shasum -a 256 -c SHA256SUMS --ignore-missing
-gh attestation verify repo-knowledge-darwin-arm64 --repo rustedzone/repository-knowledge
+set -e
+repository=rustedzone/repository-knowledge
+version=v0.15.0
+artifact=repo-knowledge-darwin-arm64
+verify_attestation() {
+  gh attestation verify "$1" --repo "$repository" \
+    --source-ref "refs/tags/$version" \
+    --signer-workflow "$repository/.github/workflows/release.yml"
+}
+verify_attestation SHA256SUMS
+expected=$(awk -v name="$artifact" '$2 == name { print tolower($1) }' SHA256SUMS)
+test "${#expected}" -eq 64
+test "$(shasum -a 256 "$artifact" | awk '{ print $1 }')" = "$expected"
+verify_attestation "$artifact"
 ```
 
-The attestation is bound to the canonical `rustedzone/repository-knowledge` source repository.
+For managed deployment, verify these same inputs in the distribution pipeline before deploying the verified bytes. A deployment that pins a trusted source commit can also pass `--source-digest` to both verification calls.
 
 ## Missing-binary recovery
 
@@ -41,14 +53,14 @@ A cloned repository can contain `.repo-knowledge/` and an installed agent skill 
 2. It reads the exact source and semantic release ref from `.repo-knowledge/toolkit.json`. Legacy manifests whose source is `release-binary` resolve to the canonical GitHub repository. It never chooses `latest`.
 3. It runs the installed bootstrap helper in dry-run mode to resolve the platform artifact and destination without using the network or writing files.
 4. It tells the user the source, version, artifact, destination, verification steps, replacement behavior, and any Windows user-PATH change, then asks for permission.
-5. Only after approval, it downloads the binary and `SHA256SUMS` over HTTPS, checks the binary digest, verifies the downloaded binary reports the pinned version, verifies the GitHub artifact attestation when a compatible `gh` command is available, and writes the executable.
+5. Only after approval, it downloads the binary and `SHA256SUMS` over HTTPS. It verifies the manifest attestation, matches the exact filename to its digest, and verifies the binary attestation before executing it. Both attestations must match the source repository, exact tag, and release workflow. Only then does the helper run the version check and install the executable. Missing or failed verification stops the install before the binary starts.
 6. It resolves `repo-knowledge` by name and verifies the version again. A newly persisted Windows user PATH may require an open terminal or agent host to restart; the helper has already verified the exact installed artifact before that point.
 
 On macOS and Linux, `skills/repository-knowledge/scripts/install-binary.sh` chooses `~/.local/bin` or `~/bin` only when that directory is already on the current `PATH`. It does not call `sudo` or edit a shell startup file. If neither directory is on `PATH`, the agent must ask whether to use another user-owned PATH directory or let the user configure PATH.
 
 On Windows, `skills/repository-knowledge/scripts/install-binary.ps1` defaults to `%LOCALAPPDATA%\Programs\repo-knowledge\bin`. Because that directory is not normally on PATH initially, the agent's permission request must explicitly include adding it to the current user's PATH; already-open terminals may need to restart.
 
-If the manifest is absent, its ref is not an exact semantic tag, or it names a noncanonical source, the skill does not guess. It asks the user to confirm an exact trusted release. Declining installation does not prevent source inspection or semantic documentation work, but CLI-dependent operations remain unavailable and must be reported as such.
+If the manifest is absent, its ref is invalid, or its source is noncanonical, the skill asks for an exact release from an independently trusted source. Use a trusted copy of the installer. An explicitly selected downstream GitHub distributor must attest its artifacts at the pinned tag using its own `.github/workflows/release.yml`. When installation is unavailable, source inspection and semantic documentation can continue. CLI-dependent operations must report the missing dependency.
 
 ## Install into a repository
 
@@ -202,7 +214,9 @@ repo-knowledge self-update --latest --yes
 
 `--latest` requests release metadata from the canonical GitHub repository, checks that the returned tag is a stable semantic release, and passes that exact tag to the same verified installer. GitHub excludes drafts and prereleases from this endpoint. If the release matches the running version, the command reports that it is current; if GitHub's latest release is older, the command refuses to downgrade. The `--latest` dry run makes a metadata request but does not download a binary or write files. The pinned `--ref` dry run makes no network request or write.
 
-The dry run shows the release, platform artifact, and destination when replacement is needed. The command requires the running `repo-knowledge` executable to be the same regular file resolved on `PATH`. It uses the embedded installer to verify `SHA256SUMS`, the downloaded binary's version, and a GitHub artifact attestation when a compatible `gh` command is available. The installer stages the verified binary beside the destination and replaces it atomically. It does not change any repository installation or CI pin.
+The dry run shows the release, platform artifact, and destination when replacement is needed. The command requires the running `repo-knowledge` executable to be the same regular file resolved on `PATH`. It uses the embedded installer to authenticate `SHA256SUMS` and the binary before the version check. If verification fails, the existing executable stays in place. The installer stages a verified replacement beside the destination and replaces it atomically. Repository assets and CI pins are updated separately.
+
+For the first upgrade from a release that checked provenance after executing the download, verify the replacement with the release-artifact procedure above or obtain the verified binary through managed distribution. The installed binary carries its original updater, so specifying a newer tag alone still runs the earlier install procedure.
 
 On Windows, use the verified `install-binary.ps1` helper described above after the running executable has exited. The CLI currently rejects `self-update` on Windows because the running executable cannot be reliably replaced in place.
 
@@ -253,7 +267,7 @@ The reusable workflow:
 - checks out the caller with `fetch-depth: 0` and without persisted credentials;
 - uses the pull-request base/head SHAs or push before/current SHAs, with empty-tree handling for an initial push;
 - supports Linux `amd64` and `arm64` runners internally;
-- verifies `SHA256SUMS`, the binary's reported version, and GitHub artifact attestations;
+- verifies the release attestations for `SHA256SUMS`, the binary, and the adapter against the expected repository, tag, and workflow. It matches both filenames to their signed digests and checks the binary version only after verification;
 - pins its GitHub-owned checkout and artifact-upload dependencies to full commit SHAs;
 - uploads `repository-knowledge-impact.json` for 14 days, including when acknowledgment or enforced validation blocks the job; and
 - uploads a separate `repository-knowledge-coverage-impact.json` from the same base/head range; and

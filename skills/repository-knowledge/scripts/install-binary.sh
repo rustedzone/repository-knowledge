@@ -112,7 +112,7 @@ printf '%s\n' \
   "Source:         https://github.com/$repository" \
   "Artifact:       $artifact" \
   "Destination:    $destination" \
-  "Integrity:      SHA256SUMS; GitHub attestation too when a compatible gh command is available"
+  "Integrity:      GitHub attestations for SHA256SUMS and the binary are required"
 
 if [ "$dry_run" = true ]; then
   exit 0
@@ -129,6 +129,7 @@ if [ "$assume_yes" != true ]; then
 fi
 
 command -v curl >/dev/null 2>&1 || fail "curl is required"
+command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required to verify release attestations"
 if command -v shasum >/dev/null 2>&1; then
   checksum_command=shasum
 elif command -v sha256sum >/dev/null 2>&1; then
@@ -152,9 +153,18 @@ curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
 curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
   --output "$temporary_dir/SHA256SUMS" "$release_url/SHA256SUMS"
 
-expected=$(awk -v artifact="$artifact" '$2 == artifact { print $1 }' "$temporary_dir/SHA256SUMS")
+verify_attestation() {
+  gh attestation verify "$temporary_dir/$1" \
+    --repo "$repository" \
+    --source-ref "refs/tags/$version" \
+    --signer-workflow "$repository/.github/workflows/release.yml" >/dev/null ||
+    fail "could not verify the GitHub attestation for $1. Check GitHub CLI support, authentication, and release provenance."
+}
+
+verify_attestation SHA256SUMS
+expected=$(awk -v artifact="$artifact" '$2 == artifact || $2 == "*" artifact { print tolower($1) }' "$temporary_dir/SHA256SUMS")
 [ -n "$expected" ] || fail "SHA256SUMS has no entry for $artifact"
-[ "${#expected}" -eq 64 ] || fail "invalid SHA-256 entry for $artifact"
+[ "${#expected}" -eq 64 ] || fail "SHA256SUMS must have one valid SHA-256 entry for $artifact"
 case "$expected" in
   *[!0-9a-fA-F]*) fail "invalid SHA-256 entry for $artifact" ;;
 esac
@@ -165,17 +175,12 @@ else
   actual=$(sha256sum "$temporary_dir/$artifact" | awk '{ print $1 }')
 fi
 [ "$actual" = "$expected" ] || fail "checksum mismatch for $artifact"
+verify_attestation "$artifact"
+printf 'Verified GitHub attestations for SHA256SUMS and %s.\n' "$artifact"
 
 chmod 0755 "$temporary_dir/$artifact"
 reported_version=$("$temporary_dir/$artifact" --version) || fail "downloaded artifact could not run"
 [ "$reported_version" = "repo-knowledge ${version#v}" ] || fail "downloaded artifact reports unexpected version: $reported_version"
-
-if command -v gh >/dev/null 2>&1 && gh attestation verify --help >/dev/null 2>&1; then
-  gh attestation verify "$temporary_dir/$artifact" --repo "$repository" >/dev/null
-  printf 'Verified GitHub artifact attestation.\n'
-else
-  printf 'GitHub attestation verification skipped because a compatible gh command is unavailable.\n'
-fi
 
 mkdir -p "$bin_dir"
 staged=$(mktemp "$bin_dir/.repo-knowledge.XXXXXX")

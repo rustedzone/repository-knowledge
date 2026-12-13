@@ -22,7 +22,7 @@ The prompt funnel loads routed knowledge before assessment, verifies material cl
 
 A release produces static binaries for Linux, macOS, and Windows, the executable GitHub adapter, `LICENSE`, and `SHA256SUMS`. The executable installs embedded assets but does not copy itself into the consumer repository. Developers and CI runners obtain the appropriate released binary independently and retain the license when redistributing it.
 
-The installed skill closes the cloned-repository gap without making installation implicit. When a required command is absent, agent instructions resolve a pinned source and ref from the managed manifest, run the embedded platform helper only after a user-visible plan and explicit permission, verify the checksum and available GitHub attestation, install into a user-local PATH location, and confirm the resulting version. Unix helpers never edit shell startup files or elevate privileges; the Windows helper changes the user PATH only when that mutation was included in the approval.
+When a task needs the CLI and a clone lacks it, the installed skill resolves a pinned release, previews the destination, and obtains permission before running the trusted platform helper. The helper authenticates the checksum manifest, matches the expected filename, and authenticates the binary before running its version check. Both attestations are bound to the source repository, release tag, and signing workflow. Failed or unavailable verification stops installation before execution. The skill can still route documentation and inspect source without a binary.
 
 ## Component responsibilities
 
@@ -44,7 +44,7 @@ The installed skill closes the cloned-repository gap without making installation
 
 Installation records every fully toolkit-owned file and digest in `.repo-knowledge/toolkit.json`. `update` replaces installed skills, adapter rules, policy snapshots, schemas, and the managed Codex `AGENTS.md` block. Native hook containers are shared files: the toolkit merges or removes only its exact `repo-knowledge` hook entries and preserves unrelated keys and hooks. It does not replace `.repo-knowledge/repository.json`, consumer rules, documentation, scan state, rebuild proposals, or impact decisions. Without `--agent` or `--all-agents`, update retains the adapters recorded in the existing manifest. Explicit `--agent` values select a subset; `--all-agents` resolves to the complete canonical adapter list before the same install/update reconciliation runs.
 
-Consumers pin a release tag. On macOS and Linux, `self-update --ref <tag>` can replace the running binary when it is the regular executable resolved on `PATH`. Explicit `self-update --latest` resolves GitHub's latest published full release to a semantic tag, refuses a downgrade, and then uses the same pinned download path. The embedded installer verifies the release checksum, version, and available GitHub attestation before an atomic replacement. This command is separate from repository `update` and CI pins. Windows uses the verified external installer after the executable exits. Consumers then update repository assets with the new binary and change the GitHub workflow tag and toolkit input or GitLab include and package version in the same merge request. GitHub tag builds publish checksummed, attested binaries and the GitHub adapter; the GitLab pipeline remains available for registry-based distribution. Repository `update` follows Semantic Versioning precedence and refuses a version downgrade, including a release-to-prerelease downgrade, unless `--allow-downgrade` is explicit.
+Consumers pin a release tag. On macOS and Linux, `self-update --ref <tag>` can replace the running binary when it is the regular executable resolved on `PATH`. Explicit `self-update --latest` resolves GitHub's latest published full release to a semantic tag, refuses a downgrade, and then uses the same pinned download path. The running binary embeds the installer, which requires release provenance before checking the downloaded binary's version and replacing the executable atomically. Users moving from an earlier updater use the independently verified installation procedure for the first upgrade. Windows uses the verified external installer after the executable exits. Consumers then update repository assets with the new binary and synchronize the workflow ref and CI artifact version separately. Repository `update` follows Semantic Versioning precedence and refuses a version downgrade, including a release-to-prerelease downgrade, unless `--allow-downgrade` is explicit.
 
 ## CI and release trust boundary
 
@@ -62,13 +62,15 @@ The GitHub and GitLab integrations resolve platform-specific CI metadata but con
 pull request or push
     -> full-history checkout
     -> explicit base and head Git object IDs
-    -> pinned release download and SHA-256 verification
-    -> GitHub: artifact-attestation verification
+    -> pinned release download
+       GitHub: verify SHA256SUMS attestation, named digests, and artifact attestations
+               then execute the binary version check
+       GitLab: verify the registry package checksum
     -> repo-knowledge validate-doc-impact
     -> JSON report artifact and advisory/pass/fail job status
 ```
 
-The GitHub reusable workflow has read-only contents and attestation permissions, does not persist checkout credentials, and requires no secrets. Its shell adapter is shipped as a release asset so the exact executed logic is covered by `SHA256SUMS` and release provenance. GitLab retains its package-registry and job-token transport. Neither adapter writes or commits repository documentation.
+The GitHub reusable workflow has read-only contents and attestation permissions and uses the supplied GitHub Actions token. The signed manifest binds the exact binary and adapter filenames to their digests. A provenance failure stops the step before either can run. GitLab retains its package-registry checksum and job-token transport. Neither adapter writes or commits repository documentation.
 
 ## Prompt-driven lifecycle
 

@@ -39,6 +39,7 @@ Evidence anchors:
 - `Makefile`
 - `templates/`
 - `.github/workflows/documentation-check.yml`
+- `.github/scripts/test-windows-bootstrap.ps1`
 - `adapters/github/`
 - `adapters/gitlab/`
 

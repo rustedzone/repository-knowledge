@@ -34,6 +34,12 @@ GOTOOLCHAIN=go1.22.0 go build -trimpath -o /tmp/repo-knowledge-eval ./cmd/repo-k
 go test -run TestImmutableUsesValidationRejectsMutableReferences ./...
 ```
 
+`bootstrap_test.go` runs the Unix installer and the reusable workflow's verification step against local fixtures. An execution trace records the exact attestation policy arguments and confirms that the version check runs only after the expected manifest and executable attestations pass. Missing or rejected verification, a digest mismatch, a duplicate filename, and a rejected CI adapter all stop before execution. A verified binary reporting the wrong version cannot replace the installed binary or publish CI output paths. The Windows CI job runs [the PowerShell bootstrap fixture](../.github/scripts/test-windows-bootstrap.ps1) to check manifest rejection, binary rejection, and successful installation. The self-update integration test checks that rejecting provenance leaves the running installation in place.
+
+```bash
+go test ./... -run 'TestReleaseVerificationBeforeExecution|TestSelfUpdateDryRunAndVerifiedReplacement'
+```
+
 The scoped-evidence regression covers context profiles and content-free measurements, retained install settings, standard/scoped activation, high-risk escalation, direct command execution, failed checks, source attribution, documentation decisions, and verification invalidation after later edits:
 
 ```bash
@@ -171,9 +177,9 @@ git -C "${TARGET_REPOSITORY}" init
 25. In a strict session, activate a low-risk fixture with `--workflow scoped`, run its tests through `evidence-run`, and produce an `evidence-report`. Modify the fixture after the test and confirm the report rejects stale verification. Repeat with an API path and confirm scoped completion requires reactivation as standard.
 26. Record evaluation usage from each supported host only when its provider exposes authoritative counts. Confirm input, output, cached, total, and source round-trip through JSON; use `--token-source unavailable` without numbers when the host exposes none.
 24. Install an agent adapter into a disposable repository and confirm both bootstrap helpers are managed files, the Unix helper has mode `0755`, and `doctor` accepts their recorded digests.
-25. Run the Unix helper against local fake release assets: verify it refuses an unconfirmed non-interactive install, accepts only a pinned semantic tag, checks `SHA256SUMS`, writes only to a directory already on PATH, and installs mode `0755`. The GitHub CI Windows job must also pass its PowerShell dry-run; before release, exercise the full Windows checksum, confirmation, user-local destination, and explicit user-PATH cases.
+25. Run the Unix helper against local fixture assets and confirm that an unconfirmed non-interactive install fails, the tag must be pinned, and the verified installation writes mode `0755` into a directory already on PATH. Run the Windows dry-run and provenance fixture in CI. Before release, exercise the Windows confirmation, destination, and explicit user-PATH cases.
 26. Run the GitHub adapter integration test over committed base/head SHAs. Confirm advisory mode reports without blocking, acknowledgment mode propagates a failing exit code, invalid modes and object IDs fail closed, and the JSON report remains available.
-27. Validate the reusable GitHub workflow contract: read-only contents and attestation permissions, full checkout without persisted credentials, matching pinned release inputs, binary and adapter checksum/attestation verification, ordinary pull-request context, and unconditional JSON artifact upload.
+27. Validate the reusable GitHub workflow contract: read-only contents and attestation permissions, full checkout without persisted credentials, matching pinned release inputs, signed manifest and artifact verification before the first binary execution, ordinary pull-request context, and unconditional JSON artifact upload.
 28. Publish a tag and verify every binary plus `repo-knowledge-github-adapter.sh` against `SHA256SUMS`. Call the tagged reusable workflow from a separate GitHub repository, exercise missing-binary recovery from a separate clone, and exercise the GitLab include from a separate project.
 
 Before tagging, ensure `VERSION`, the adapter package version, documentation examples, and changelog agree.

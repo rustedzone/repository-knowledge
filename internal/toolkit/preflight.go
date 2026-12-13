@@ -73,48 +73,12 @@ func preflightSessionPath(root, agent, conversation string) (string, error) {
 	return filepath.Join(directory, hex.EncodeToString(digest[:])+".json"), nil
 }
 
-func preflightDigests(root string) (map[string]string, RepositoryConfig, error) {
-	configPath := filepath.Join(root, ".repo-knowledge", "repository.json")
-	config, err := readJSON[RepositoryConfig](configPath, true)
-	if err != nil {
-		return nil, RepositoryConfig{}, err
-	}
-	indexPath, err := repositoryPath(root, config.Documentation.Index, "documentation.index")
-	if err != nil {
-		return nil, RepositoryConfig{}, err
-	}
-	paths := map[string]string{
-		"contract":   filepath.Join(root, ".repo-knowledge", "policy", "contract.json"),
-		"repository": configPath,
-		"index":      indexPath,
-	}
-	digests := make(map[string]string, len(paths))
-	for name, path := range paths {
-		digest, err := sha256File(path)
-		if err != nil {
-			return nil, RepositoryConfig{}, fmt.Errorf("hash preflight %s: %w", name, err)
-		}
-		digests[name] = digest
-	}
-	return digests, config, nil
-}
-
-func startOrResumePreflight(root, agent, conversation string, metrics ...ContextMetrics) (preflightSession, error) {
-	digests, _, err := preflightDigests(root)
-	if err != nil {
-		return preflightSession{}, err
-	}
+func startOrResumePreflight(root, agent, conversation string, digests map[string]string) (preflightSession, error) {
 	path, err := preflightSessionPath(root, agent, conversation)
 	if err != nil {
 		return preflightSession{}, err
 	}
 	if existing, err := readPreflightSession(path); err == nil && validPreflightSession(existing, root, agent, digests) {
-		if len(metrics) > 0 {
-			existing.ContextMetrics = metrics[0]
-			if err := writePreflightSession(path, existing); err != nil {
-				return preflightSession{}, err
-			}
-		}
 		return existing, nil
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return preflightSession{}, err
@@ -134,9 +98,6 @@ func startOrResumePreflight(root, agent, conversation string, metrics ...Context
 		ExpiresAt:     now.Add(preflightSessionTTL),
 		Digests:       digests,
 		Workflow:      WorkflowStandard,
-	}
-	if len(metrics) > 0 {
-		session.ContextMetrics = metrics[0]
 	}
 	if err := writePreflightSession(path, session); err != nil {
 		return preflightSession{}, err
@@ -241,10 +202,12 @@ func PreflightActivate(target, token string, routes []string) (PreflightActivati
 }
 
 func PreflightActivateWithOptions(options PreflightActivationOptions) (PreflightActivationResult, error) {
-	root, err := findInstalledRepositoryRoot(options.Target)
+	repository, err := openPreflightRepository(options.Target)
 	if err != nil {
 		return PreflightActivationResult{}, err
 	}
+	defer repository.root.Close()
+	root := repository.path
 	session, statePath, err := preflightSessionByToken(options.Token)
 	if err != nil {
 		return PreflightActivationResult{}, err
@@ -252,14 +215,14 @@ func PreflightActivateWithOptions(options PreflightActivationOptions) (Preflight
 	if session.Root != root {
 		return PreflightActivationResult{}, fmt.Errorf("preflight token belongs to a different repository")
 	}
-	digests, config, err := preflightDigests(root)
+	knowledge, err := repository.readKnowledge(true)
 	if err != nil {
 		return PreflightActivationResult{}, err
 	}
-	if !validPreflightSession(session, root, session.Agent, digests) {
+	if !validPreflightSession(session, root, session.Agent, repository.digests(knowledge)) {
 		return PreflightActivationResult{}, fmt.Errorf("preflight token expired or repository knowledge changed; start a new task invocation")
 	}
-	validated, err := validatePreflightRoutes(root, config, options.Routes)
+	validated, err := validatePreflightRoutes(repository.root, knowledge.config, options.Routes)
 	if err != nil {
 		return PreflightActivationResult{}, err
 	}
@@ -279,30 +242,23 @@ func PreflightActivateWithOptions(options PreflightActivationOptions) (Preflight
 	return PreflightActivationResult{Status: "active", Root: root, Routes: validated, Workflow: workflow}, nil
 }
 
-func validatePreflightRoutes(root string, config RepositoryConfig, routes []string) ([]string, error) {
+func validatePreflightRoutes(root *os.Root, config RepositoryConfig, routes []string) ([]string, error) {
 	if len(routes) == 0 {
 		return nil, fmt.Errorf("at least one --route is required")
 	}
-	indexPath, err := repositoryPath(root, config.Documentation.Index, "documentation.index")
-	if err != nil {
-		return nil, err
-	}
-	documentationRoot := filepath.Dir(indexPath)
+	documentationRoot := filepath.Dir(config.Documentation.Index)
 	seen := make(map[string]struct{}, len(routes))
 	validated := make([]string, 0, len(routes))
 	for _, route := range routes {
-		path, err := repositoryPath(root, route, "preflight route")
-		if err != nil {
-			return nil, err
+		path := filepath.Clean(route)
+		if !filepath.IsLocal(path) || !pathWithin(documentationRoot, path) {
+			return nil, fmt.Errorf("preflight route must be an existing documentation file below %s: %q", filepath.ToSlash(documentationRoot), route)
 		}
-		if !pathWithin(documentationRoot, path) || !regularFile(path) {
-			return nil, fmt.Errorf("preflight route must be an existing documentation file below %s: %q", filepath.ToSlash(filepath.Dir(config.Documentation.Index)), route)
+		info, err := root.Stat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("preflight route must be an existing documentation file below %s: %q", filepath.ToSlash(documentationRoot), route)
 		}
-		relative, err := filepath.Rel(root, path)
-		if err != nil {
-			return nil, fmt.Errorf("resolve preflight route %q: %w", route, err)
-		}
-		relative = filepath.ToSlash(relative)
+		relative := filepath.ToSlash(path)
 		if _, exists := seen[relative]; exists {
 			continue
 		}
@@ -375,28 +331,32 @@ func PreflightGate(target, agent string, input io.Reader) (PreflightGateResult, 
 		return PreflightGateResult{}, err
 	}
 	agent = adapters[0]
-	root, err := findInstalledRepositoryRoot(target)
+	repository, err := openPreflightRepository(target)
 	if err != nil {
-		return PreflightGateResult{}, err
+		return preflightGateResult(agent, "", "deny", "Repository Knowledge preflight could not load the installation. "+err.Error()), nil
 	}
-	manifest, _, err := readOptionalManifest(filepath.Join(root, ".repo-knowledge", "toolkit.json"))
-	if err != nil {
-		return PreflightGateResult{}, err
-	}
-	if preflightMode(manifest, agent) != AntigravityPreflightStrict {
+	defer repository.root.Close()
+	root := repository.path
+	if preflightMode(repository.manifest, agent) != AntigravityPreflightStrict {
 		return preflightGateResult(agent, root, "allow", ""), nil
 	}
 	event, err := parsePreflightHookEvent(agent, input)
 	if err != nil {
 		return PreflightGateResult{}, err
 	}
-	digests, _, digestErr := preflightDigests(root)
-	statePath, pathErr := preflightSessionPath(root, agent, event.ConversationID)
+	knowledge, err := repository.readKnowledge(true)
+	if err != nil {
+		return preflightGateResult(agent, root, "deny", "Repository Knowledge preflight could not load the knowledge inputs. "+err.Error()), nil
+	}
+	statePath, err := preflightSessionPath(root, agent, event.ConversationID)
+	if err != nil {
+		return preflightGateResult(agent, root, "deny", "Repository Knowledge preflight could not locate session state. "+err.Error()), nil
+	}
 	session, stateErr := readPreflightSession(statePath)
-	if digestErr == nil && pathErr == nil && stateErr == nil && session.Active && validPreflightSession(session, root, agent, digests) {
+	if stateErr == nil && session.Active && validPreflightSession(session, root, agent, repository.digests(knowledge)) {
 		return preflightGateResult(agent, root, "allow", ""), nil
 	}
-	if preflightPendingToolAllowed(root, agent, event) {
+	if preflightPendingToolAllowed(root, knowledge.config, event) {
 		return preflightGateResult(agent, root, "allow", ""), nil
 	}
 	return preflightGateResult(agent, root, "deny", "Repository Knowledge preflight is pending. Read the installed skill, contract, repository configuration, and documentation routes, then run the injected repo-knowledge preflight-activate command before repository discovery or changes."), nil
@@ -428,7 +388,7 @@ func preflightGateResult(agent, root, decision, reason string) PreflightGateResu
 	return PreflightGateResult{Agent: agent, Root: root, Decision: decision, Reason: reason, Output: string(encoded)}
 }
 
-func preflightPendingToolAllowed(root, agent string, event preflightHookEvent) bool {
+func preflightPendingToolAllowed(root string, config RepositoryConfig, event preflightHookEvent) bool {
 	name := strings.ToLower(strings.TrimSpace(event.ToolName))
 	switch name {
 	case "search_web", "read_url_content", "websearch", "webfetch":
@@ -436,7 +396,7 @@ func preflightPendingToolAllowed(root, agent string, event preflightHookEvent) b
 	case "run_command", "bash", "shell", "exec_command":
 		return activationCommandAllowed(event.ToolInput)
 	case "view_file", "read_file", "list_dir", "read":
-		return knowledgePathReadAllowed(root, event.ToolInput)
+		return knowledgePathReadAllowed(root, config, event.ToolInput)
 	default:
 		return false
 	}
@@ -474,7 +434,7 @@ func activationCommandAllowed(arguments json.RawMessage) bool {
 	return hasToken && hasRoute
 }
 
-func knowledgePathReadAllowed(root string, arguments json.RawMessage) bool {
+func knowledgePathReadAllowed(root string, config RepositoryConfig, arguments json.RawMessage) bool {
 	var values map[string]any
 	if json.Unmarshal(arguments, &values) != nil {
 		return false
@@ -490,10 +450,6 @@ func knowledgePathReadAllowed(root string, arguments json.RawMessage) bool {
 		return false
 	}
 	candidate, err := preflightPath(root, path)
-	if err != nil {
-		return false
-	}
-	config, err := readJSON[RepositoryConfig](filepath.Join(root, ".repo-knowledge", "repository.json"), true)
 	if err != nil {
 		return false
 	}

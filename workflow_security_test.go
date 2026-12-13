@@ -112,8 +112,8 @@ func TestCIWorkflowGoCompatibilityContract(t *testing.T) {
 	t.Parallel()
 	workflow := readWorkflow(t, ".github/workflows/ci.yml")
 	for _, required := range []string{
-		"'1.22.0'",
-		"'1.25.14'",
+		"'1.26.0'",
+		"'1.26.12'",
 		"go-version: ${{ matrix.go-version }}",
 		"make check",
 		"make build",

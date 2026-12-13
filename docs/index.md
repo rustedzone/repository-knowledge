@@ -35,6 +35,7 @@ Evidence anchors:
 - `internal/toolkit/install.go`
 - `internal/toolkit/hook_config.go`
 - `internal/toolkit/hook_context.go`
+- `internal/toolkit/preflight_files.go`
 - `cmd/repo-knowledge/main.go`
 - `Makefile`
 - `templates/`

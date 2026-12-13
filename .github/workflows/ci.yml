@@ -17,8 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         go-version:
-          - '1.22.0'
-          - '1.25.14'
+          - '1.26.0'
+          - '1.26.12'
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -38,7 +38,7 @@ jobs:
           go build -trimpath -o /tmp/repo-knowledge-eval ./cmd/repo-knowledge-eval
 
   race:
-    name: Race tests (Go 1.25.14)
+    name: Race tests (Go 1.26.12)
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -47,7 +47,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: '1.25.14'
+          go-version: '1.26.12'
           cache: false
 
       - name: Run race-enabled tests
@@ -62,7 +62,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version: '1.25.14'
+          go-version: '1.26.12'
           cache: false
 
       - name: Validate missing-binary bootstrap plan
@@ -80,3 +80,6 @@ jobs:
       - name: Verify provenance before Windows artifact execution
         shell: pwsh
         run: ./.github/scripts/test-windows-bootstrap.ps1
+
+      - name: Test preflight file containment on Windows
+        run: go test ./internal/toolkit -run 'TestPreflight|TestStrictPreflight'

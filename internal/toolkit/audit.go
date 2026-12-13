@@ -160,7 +160,16 @@ func strictPreflightGateSelfTest(root, agent string) (bool, string) {
 		return false, err.Error()
 	}
 	defer func() { _ = os.Remove(statePath) }()
-	if _, err := startOrResumePreflight(root, agent, conversation); err != nil {
+	repository, err := openPreflightRepository(root)
+	if err != nil {
+		return false, err.Error()
+	}
+	defer repository.root.Close()
+	knowledge, err := repository.readKnowledge(true)
+	if err != nil {
+		return false, err.Error()
+	}
+	if _, err := startOrResumePreflight(root, agent, conversation, repository.digests(knowledge)); err != nil {
 		return false, err.Error()
 	}
 	pendingInput := strictPreflightSelfTestInput(agent, conversation)
@@ -175,11 +184,7 @@ func strictPreflightGateSelfTest(root, agent string) (bool, string) {
 	if err != nil {
 		return false, err.Error()
 	}
-	_, config, err := preflightDigests(root)
-	if err != nil {
-		return false, err.Error()
-	}
-	if _, err := PreflightActivate(root, session.Token, []string{config.Documentation.Index}); err != nil {
+	if _, err := PreflightActivate(root, session.Token, []string{knowledge.config.Documentation.Index}); err != nil {
 		return false, err.Error()
 	}
 	activeInput := strictPreflightSelfTestInput(agent, conversation)

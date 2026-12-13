@@ -122,6 +122,8 @@ The default `full` hook profile maximizes self-contained context. Use `--preflig
 repo-knowledge hook-context --target . --agent codex --metrics
 ```
 
+Native preflight expects regular files inside the installed repository root and allows up to 1 MiB per input. Relative symlinks within that root are supported. If the hook reports an invalid manifest or knowledge file, correct the path or replace the input with a regular in-root file. A nested Git checkout requires its own installation. After upgrading, start a new session and reactivate strict preflight so it can record the manifest digest.
+
 Every adapter uses observational preflight by default. Enable tool-level repository preflight enforcement explicitly for each selected agent:
 
 ```bash

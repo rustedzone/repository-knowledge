@@ -123,10 +123,12 @@ func EvidenceReport(options EvidenceReportOptions) (EvidenceReceipt, error) {
 }
 
 func activePreflightSession(target, token string) (string, preflightSession, string, error) {
-	root, err := findInstalledRepositoryRoot(target)
+	repository, err := openPreflightRepository(target)
 	if err != nil {
 		return "", preflightSession{}, "", err
 	}
+	defer repository.root.Close()
+	root := repository.path
 	session, statePath, err := preflightSessionByToken(token)
 	if err != nil {
 		return "", preflightSession{}, "", err
@@ -134,11 +136,11 @@ func activePreflightSession(target, token string) (string, preflightSession, str
 	if session.Root != root {
 		return "", preflightSession{}, "", fmt.Errorf("preflight token belongs to a different repository")
 	}
-	digests, _, err := preflightDigests(root)
+	knowledge, err := repository.readKnowledge(true)
 	if err != nil {
 		return "", preflightSession{}, "", err
 	}
-	if !session.Active || !validPreflightSession(session, root, session.Agent, digests) {
+	if !session.Active || !validPreflightSession(session, root, session.Agent, repository.digests(knowledge)) {
 		return "", preflightSession{}, "", fmt.Errorf("active preflight session is required; activate again after expiry or knowledge changes")
 	}
 	return root, session, statePath, nil

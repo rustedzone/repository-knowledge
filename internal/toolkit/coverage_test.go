@@ -23,28 +23,35 @@ func TestCoverageIsOptionalAndInstallPreservesReport(t *testing.T) {
 	if err := os.WriteFile(path, content, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	before, _, err := preflightDigests(root)
-	if err != nil {
-		t.Fatal(err)
+	digests := func() map[string]string {
+		t.Helper()
+		repository, err := openPreflightRepository(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer repository.root.Close()
+		knowledge, err := repository.readKnowledge(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return repository.digests(knowledge)
 	}
+	before := digests()
 	content = []byte("{ \"schema_version\": \"1.0\", \"scope\": \"partial\", \"units\": [] }\n")
 	if err := os.WriteFile(path, content, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	afterEdit, _, err := preflightDigests(root)
-	if err != nil {
-		t.Fatal(err)
-	}
+	afterEdit := digests()
 	if !reflect.DeepEqual(before, afterEdit) {
 		t.Fatalf("editing coverage report changed preflight digests: before=%v after=%v", before, afterEdit)
 	}
 	if _, err := Install(InstallOptions{Target: root, Update: true}); err != nil {
 		t.Fatal(err)
 	}
-	after, _, err := preflightDigests(root)
-	if err != nil {
-		t.Fatal(err)
-	}
+	after := digests()
+	// Updating the toolkit can refresh the manifest, independently of the ledger.
+	delete(before, "manifest")
+	delete(after, "manifest")
 	if !reflect.DeepEqual(before, after) {
 		t.Fatalf("coverage report changed preflight digests: before=%v after=%v", before, after)
 	}

@@ -287,7 +287,15 @@ func TestPreflightGateSupportsOtherAgentsAndAllowsAbsoluteKnowledgePaths(t *test
 	if _, err := Install(InstallOptions{Target: root, AgentAdapters: []string{agentAntigravityIDE}, AntigravityPreflight: AntigravityPreflightStrict}); err != nil {
 		t.Fatal(err)
 	}
-	if !knowledgePathReadAllowed(root, json.RawMessage(`{"path":"`+filepath.Join(root, "docs", "index.md")+`"}`)) {
+	arguments, err := json.Marshal(map[string]string{"path": filepath.Join(root, "docs", "index.md")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := readJSON[RepositoryConfig](filepath.Join(root, preflightConfigPath), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !knowledgePathReadAllowed(root, config, arguments) {
 		t.Fatal("absolute documentation path was not allowlisted")
 	}
 	if result, err := PreflightGate(root, agentCodex, strings.NewReader(`{"session_id":"observe","tool_name":"Bash","tool_input":{"command":"git status"}}`)); err != nil || result.Decision != "allow" {
@@ -334,6 +342,10 @@ func TestStrictPreflightRejectsResolvedKnowledgePathEscapes(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	config, err := readJSON[RepositoryConfig](filepath.Join(root, preflightConfigPath), true)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, test := range []struct {
 		name    string
 		path    string
@@ -352,7 +364,7 @@ func TestStrictPreflightRejectsResolvedKnowledgePathEscapes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if actual := knowledgePathReadAllowed(root, arguments); actual != test.allowed {
+			if actual := knowledgePathReadAllowed(root, config, arguments); actual != test.allowed {
 				t.Fatalf("knowledgePathReadAllowed(%q) = %t, want %t", test.path, actual, test.allowed)
 			}
 		})

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -24,20 +23,18 @@ func MeasureHookContext(target, agent string) (ContextMetrics, error) {
 	if _, err := normalizeAgentAdapters([]string{agent}); err != nil {
 		return ContextMetrics{}, err
 	}
-	root, err := findInstalledRepositoryRoot(target)
+	repository, err := openPreflightRepository(target)
 	if err != nil {
 		return ContextMetrics{}, err
 	}
-	manifest, _, err := readOptionalManifest(filepath.Join(root, ".repo-knowledge", "toolkit.json"))
-	if err != nil {
-		return ContextMetrics{}, err
-	}
-	profile := manifest.PreflightContext
-	if profile == "" {
-		profile = PreflightContextFull
-	}
+	defer repository.root.Close()
+	profile := repository.profile()
 	started := time.Now()
-	context, artifactCount, routeCount, err := buildHookContext(root, profile)
+	knowledge, err := repository.readKnowledge(profile == PreflightContextFull)
+	if err != nil {
+		return ContextMetrics{}, err
+	}
+	context, artifactCount, routeCount, err := buildHookContext(knowledge, profile)
 	if err != nil {
 		return ContextMetrics{}, err
 	}
@@ -50,77 +47,63 @@ func HookContext(target, agent string, input io.Reader) (HookContextResult, erro
 		return HookContextResult{}, err
 	}
 	agent = adapters[0]
-	root, err := findInstalledRepositoryRoot(target)
+	repository, err := openPreflightRepository(target)
 	if err != nil {
 		return HookContextResult{}, err
 	}
-	if agent != agentCodex && agent != agentClaudeCode && agent != agentCursor && agent != agentAntigravityIDE {
-		return HookContextResult{}, fmt.Errorf("unsupported hook agent %q", agent)
-	}
-	manifest, _, err := readOptionalManifest(filepath.Join(root, ".repo-knowledge", "toolkit.json"))
-	if err != nil {
-		return HookContextResult{}, err
-	}
-	profile := manifest.PreflightContext
-	if profile == "" {
-		profile = PreflightContextFull
-	}
+	defer repository.root.Close()
+	profile := repository.profile()
+	strict := preflightMode(repository.manifest, agent) == AntigravityPreflightStrict
 	started := time.Now()
-	context, artifactCount, routeCount, err := buildHookContext(root, profile)
+	knowledge, err := repository.readKnowledge(profile == PreflightContextFull || strict)
 	if err != nil {
 		return HookContextResult{}, err
 	}
-	metrics := measureHookContext(profile, context, artifactCount, routeCount, started)
-	if agent == agentAntigravityIDE {
-		event, err := parsePreflightHookEvent(agent, input)
-		if err != nil {
-			return HookContextResult{}, err
-		}
-		if event.InvocationNum > 0 {
-			context = antigravityReminder
-		}
-		if preflightMode(manifest, agent) == AntigravityPreflightStrict {
-			session, err := startOrResumePreflight(root, agent, event.ConversationID)
-			if err != nil {
-				return HookContextResult{}, err
-			}
-			context += "\n\n" + strictPreflightContext(session)
-		}
-		metrics = measureHookContext(profile, context, artifactCount, routeCount, started)
-		if preflightMode(manifest, agent) == AntigravityPreflightStrict {
-			if err := recordPreflightContextMetrics(root, agent, event.ConversationID, metrics); err != nil {
-				return HookContextResult{}, err
-			}
-		}
-		output, err := json.Marshal(map[string]any{"injectSteps": []map[string]string{{"ephemeralMessage": context}}})
-		if err != nil {
-			return HookContextResult{}, fmt.Errorf("encode Antigravity hook context: %w", err)
-		}
-		return HookContextResult{Agent: agent, Root: root, Output: string(output), Metrics: metrics}, nil
+	context, artifactCount, routeCount, err := buildHookContext(knowledge, profile)
+	if err != nil {
+		return HookContextResult{}, err
 	}
-	if preflightMode(manifest, agent) == AntigravityPreflightStrict {
-		event, err := parsePreflightHookEvent(agent, input)
+
+	var event preflightHookEvent
+	if strict || agent == agentAntigravityIDE {
+		event, err = parsePreflightHookEvent(agent, input)
 		if err != nil {
 			return HookContextResult{}, err
 		}
-		session, err := startOrResumePreflight(root, agent, event.ConversationID)
+	}
+	if agent == agentAntigravityIDE && event.InvocationNum > 0 {
+		context = antigravityReminder
+	}
+	if strict {
+		session, err := startOrResumePreflight(repository.path, agent, event.ConversationID, repository.digests(knowledge))
 		if err != nil {
 			return HookContextResult{}, err
 		}
 		context += "\n\n" + strictPreflightContext(session)
-		metrics = measureHookContext(profile, context, artifactCount, routeCount, started)
-		if err := recordPreflightContextMetrics(root, agent, event.ConversationID, metrics); err != nil {
+	}
+	metrics := measureHookContext(profile, context, artifactCount, routeCount, started)
+	if strict {
+		if err := recordPreflightContextMetrics(repository.path, agent, event.ConversationID, metrics); err != nil {
 			return HookContextResult{}, err
 		}
 	}
-	if agent == agentCursor {
-		output, err := json.Marshal(map[string]string{"additional_context": context})
-		if err != nil {
-			return HookContextResult{}, fmt.Errorf("encode Cursor hook context: %w", err)
-		}
-		return HookContextResult{Agent: agent, Root: root, Output: string(output), Metrics: metrics}, nil
+
+	result := HookContextResult{Agent: agent, Root: repository.path, Output: context, Metrics: metrics}
+	var payload any
+	switch agent {
+	case agentAntigravityIDE:
+		payload = map[string]any{"injectSteps": []map[string]string{{"ephemeralMessage": context}}}
+	case agentCursor:
+		payload = map[string]string{"additional_context": context}
+	default:
+		return result, nil
 	}
-	return HookContextResult{Agent: agent, Root: root, Output: context, Metrics: metrics}, nil
+	output, err := json.Marshal(payload)
+	if err != nil {
+		return HookContextResult{}, fmt.Errorf("encode %s hook context: %w", agent, err)
+	}
+	result.Output = string(output)
+	return result, nil
 }
 
 func measureHookContext(profile, context string, artifactCount, routeCount int, started time.Time) ContextMetrics {
@@ -163,45 +146,10 @@ func strictPreflightContext(session preflightSession) string {
 	}, "\n")
 }
 
-func findInstalledRepositoryRoot(target string) (string, error) {
-	current, err := filepath.Abs(target)
-	if err != nil {
-		return "", fmt.Errorf("resolve hook target: %w", err)
-	}
-	info, err := os.Stat(current)
-	if err != nil {
-		return "", fmt.Errorf("inspect hook target %s: %w", current, err)
-	}
-	if !info.IsDir() {
-		current = filepath.Dir(current)
-	}
-	for {
-		if regularFile(filepath.Join(current, ".repo-knowledge", "toolkit.json")) {
-			return current, nil
-		}
-		parent := filepath.Dir(current)
-		if parent == current {
-			break
-		}
-		current = parent
-	}
-	return "", fmt.Errorf("no installed repository-knowledge root found from %s", target)
-}
-
-func buildHookContext(root, profile string) (string, int, int, error) {
-	config, err := readJSON[RepositoryConfig](filepath.Join(root, ".repo-knowledge", "repository.json"), true)
-	if err != nil {
-		return "", 0, 0, err
-	}
-	indexPath, err := repositoryPath(root, config.Documentation.Index, "documentation.index")
-	if err != nil {
-		return "", 0, 0, err
-	}
+func buildHookContext(knowledge preflightKnowledge, profile string) (string, int, int, error) {
+	config := knowledge.config
 	if profile == PreflightContextCompact {
-		index, err := readHookKnowledge(indexPath, 4*1024)
-		if err != nil {
-			return "", 0, 0, err
-		}
+		index := renderHookKnowledge(knowledge.index, 4*1024)
 		context := strings.Join([]string{
 			"# Repository Knowledge Preflight", "", "status: success", "profile: compact",
 			"summary: Repository Knowledge routing is loaded. Read the installed skill and selected routes, then verify material claims against source, configuration, and tests.",
@@ -214,18 +162,9 @@ func buildHookContext(root, profile string) (string, int, int, error) {
 	if profile != PreflightContextFull {
 		return "", 0, 0, fmt.Errorf("unsupported preflight context profile %q", profile)
 	}
-	contract, err := readHookKnowledge(filepath.Join(root, ".repo-knowledge", "policy", "contract.json"), 12*1024)
-	if err != nil {
-		return "", 0, 0, err
-	}
-	repositoryConfig, err := readHookKnowledge(filepath.Join(root, ".repo-knowledge", "repository.json"), 8*1024)
-	if err != nil {
-		return "", 0, 0, err
-	}
-	index, err := readHookKnowledge(indexPath, 16*1024)
-	if err != nil {
-		return "", 0, 0, err
-	}
+	contract := renderHookKnowledge(knowledge.contract, 12*1024)
+	repositoryConfig := renderHookKnowledge(knowledge.configData, 8*1024)
+	index := renderHookKnowledge(knowledge.index, 16*1024)
 
 	return strings.Join([]string{
 		"# Repository Knowledge Preflight",
@@ -257,18 +196,14 @@ func buildHookContext(root, profile string) (string, int, int, error) {
 	}, "\n"), 4, len(config.Capabilities), nil
 }
 
-func readHookKnowledge(path string, limit int) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", fmt.Errorf("read hook knowledge %s: %w", path, err)
-	}
+func renderHookKnowledge(data []byte, limit int) string {
 	content := strings.ToValidUTF8(string(data), "\uFFFD")
 	runes := []rune(content)
 	if len(runes) <= limit {
-		return strings.TrimSpace(content), nil
+		return strings.TrimSpace(content)
 	}
 	half := limit / 2
 	return strings.TrimSpace(string(runes[:half])) +
 		"\n\n[... hook context truncated; read the full file before relying on omitted routes ...]\n\n" +
-		strings.TrimSpace(string(runes[len(runes)-half:])), nil
+		strings.TrimSpace(string(runes[len(runes)-half:]))
 }

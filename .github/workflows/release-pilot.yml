@@ -1,0 +1,56 @@
+name: v0.15.1 release pilot
+on:
+  push:
+    branches: [codex/v0.15.1-pilot]
+  pull_request:
+    branches: [codex/v0.15.1-pilot-base]
+permissions:
+  contents: read
+  attestations: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify signed release and build provenance before execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/verify-pilot-release.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-v0.15.1-assets
+          path: published-assets/
+          retention-days: 5
+  native:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            asset: repo-knowledge-linux-amd64
+          - os: macos-15
+            asset: repo-knowledge-darwin-arm64
+          - os: windows-2025
+            asset: repo-knowledge-windows-amd64.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: verified-v0.15.1-assets
+          path: published-assets/
+      - name: Verify transferred digest and smoke-test the native binary
+        shell: bash
+        run: python .github/scripts/smoke-pilot.py published-assets ${{ matrix.asset }}
+  pinned-documentation-check:
+    needs: verify
+    uses: rustedzone/repository-knowledge/.github/workflows/documentation-check.yml@613f1793ee77bd2ed28cf49216c02bbc15c8ad3e
+    with:
+      toolkit-version: v0.15.1
+      base-sha: 01af4814d56ff43743481675b138e4c6a425c8e7
+      semantic-coverage: true

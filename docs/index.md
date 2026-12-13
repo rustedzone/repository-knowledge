@@ -27,6 +27,7 @@ Read when:
 
 Knowledge:
 - [Installation](installation.md)
+- [Release and rollout](release-rollout.md)
 - [Testing](testing.md)
 - [Strict preflight TDD evidence](testing/strict-preflight-multi-agent.tdd.md)
 - [Scoped evidence and telemetry TDD evidence](testing/scoped-evidence-telemetry.tdd.md)
@@ -40,7 +41,9 @@ Evidence anchors:
 - `Makefile`
 - `templates/`
 - `.github/workflows/documentation-check.yml`
+- `.github/workflows/release.yml`
 - `.github/scripts/test-windows-bootstrap.ps1`
+- `.github/scripts/verify-release-candidate.sh`
 - `adapters/github/`
 - `adapters/gitlab/`
 

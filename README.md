@@ -23,12 +23,14 @@ Repository Knowledge gives the agent a route to the right files and an evidence 
 
 ## Get started
 
-Download the matching executable from the pinned [v0.15.0 release](https://github.com/rustedzone/repository-knowledge/releases/tag/v0.15.0) and follow the [release verification procedure](docs/installation.md#release-artifacts) before running it or placing it on `PATH` as `repo-knowledge`. You also need the selected agent installed.
+Download the matching executable for an approved [release](https://github.com/rustedzone/repository-knowledge/releases) and follow the [release verification procedure](docs/installation.md#release-artifacts) before running it or placing it on `PATH` as `repo-knowledge`. You also need the selected agent installed.
+
+For the staged security patch and first verified upgrade, follow the [release and rollout runbook](docs/release-rollout.md). The manual skill workflow is available during the pilot. Set `approved_tag` to the release your rollout has approved.
 
 From the repository you want Codex to work in:
 
 ```bash
-repo-knowledge install --target . --agent codex --source https://github.com/rustedzone/repository-knowledge --ref v0.15.0
+repo-knowledge install --target . --agent codex --source https://github.com/rustedzone/repository-knowledge --ref "$approved_tag"
 repo-knowledge doctor --target .
 codex
 ```

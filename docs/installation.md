@@ -9,7 +9,7 @@ Consumers do not need Go or Python to run a prebuilt binary. GitHub bootstrap an
 
 ## Release artifacts
 
-Tagged GitHub workflows publish these files to GitHub Releases. The existing GitLab pipeline can publish the same set to the Generic Package Registry:
+Tagged GitHub workflows stage these files for GitHub Releases. The [release and rollout runbook](release-rollout.md) covers immutability, prerelease verification, and promotion. The GitLab pipeline can publish the same set to the Generic Package Registry:
 
 ```text
 repo-knowledge-linux-amd64
@@ -220,15 +220,17 @@ The dry run shows the release, platform artifact, and destination when replaceme
 
 For the first upgrade from a release that checked provenance after executing the download, verify the replacement with the release-artifact procedure above or obtain the verified binary through managed distribution. The installed binary carries its original updater, so specifying a newer tag alone still runs the earlier install procedure.
 
+Use the [first-upgrade steps](release-rollout.md#pilot-and-first-upgrade) for the security patch. The rollout uses an approved tag and coordinates the binary replacement, managed-file refresh, and CI pins.
+
 On Windows, use the verified `install-binary.ps1` helper described above after the running executable has exited. The CLI currently rejects `self-update` on Windows because the running executable cannot be reliably replaced in place.
 
-If the installed binary predates `self-update`, download and verify the new release binary as described under [Release artifacts](#release-artifacts). With the new binary, refresh each target repository separately:
+If the installed binary predates `self-update`, download and verify the new release binary as described under [Release artifacts](#release-artifacts). With the verified binary and `approved_tag` set to the approved release, refresh each target repository separately:
 
 ```bash
 repo-knowledge update \
   --target /path/to/service-repository \
   --source https://github.com/rustedzone/repository-knowledge \
-  --ref v0.15.0
+  --ref "$approved_tag"
 ```
 
 When `--agent` and `--all-agents` are omitted, `update` keeps the adapter selection recorded by the existing installation. Supply one or more `--agent` options to select a subset, or `--all-agents` to switch the installation to every currently supported adapter. Unmodified obsolete toolkit-managed adapter files are removed, modified obsolete files are preserved and reported, and consumer-owned instructions remain untouched.

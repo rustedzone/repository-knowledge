@@ -12,6 +12,8 @@ Use this procedure only when the installed skill is available but `repo-knowledg
 
 The bootstrapper authenticates the release's `SHA256SUMS`, matches the exact platform filename to its digest, and verifies the binary's attestation before running it. Both attestations must match the trusted source repository, exact tag, and release workflow. Use a trusted copy of the bootstrapper. If GitHub CLI support, authentication, or verification is unavailable, stop the binary install and continue with the manual skill workflow where possible.
 
+For an installation that still carries an older bootstrap helper, start with the verified replacement binary from the approved distribution channel or the reviewed bootstrap helper from the approved toolkit source. Refresh the repository's managed files with the verified replacement before using the vendored helper again.
+
 ## Preview and request permission
 
 Locate the script under this skill's `scripts/` directory. Preview macOS/Linux resolution without network access or writes:

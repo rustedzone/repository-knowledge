@@ -52,7 +52,9 @@ Every external GitHub Action used by the toolkit workflows is pinned to a full c
 
 Ordinary tests, vet, formatting, and both CLI builds run on Go 1.26.0—the minimum declared by `go.mod`—and Go 1.26.12, the release toolchain. Race-enabled tests run on Go 1.26.12 only.
 
-Tag releases cross a two-job privilege boundary. The build job has read-only contents access, checks the tag, runs the source checks, builds the release set, and uploads a short-lived immutable workflow artifact. The dependent publish job downloads that exact set and is the only job granted `contents: write`, `id-token: write`, and `attestations: write`; it attests and publishes without checking out or rebuilding source. The transfer actions are SHA-pinned under the same workflow invariant.
+Tag releases cross a two-job privilege boundary. The read-only build job checks that the tag matches `VERSION` and points to a commit on `main`, runs the source checks, and transfers the release set through a short-lived immutable workflow artifact. The dependent staging job checks the transferred checksums, attests the files, and verifies the names and digests after upload to a prerelease draft. It has the release write permissions and runs without checking out or rebuilding source.
+
+The release owner confirms repository immutability, publishes the verified draft as a prerelease, and verifies the published bytes before smoke testing. Stable promotion happens only after the pilot and uses the same tag and assets. The [release and rollout runbook](release-rollout.md) describes the verification and first-upgrade procedure.
 
 ## CI adapter lifecycle
 

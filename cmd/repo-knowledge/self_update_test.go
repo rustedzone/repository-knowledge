@@ -138,8 +138,7 @@ func TestSelfUpdateDryRunAndVerifiedReplacement(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(binDir, "SHA256SUMS"), []byte(checksum), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// The fake transport supplies the locally built binary. The installer still
-	// checks the release checksum and runs the downloaded binary before replacing.
+	// The fake transport supplies the locally built binary and checksum manifest.
 	curl := `#!/bin/sh
 while [ "$#" -gt 0 ]; do
   if [ "$1" = "--output" ]; then
@@ -163,6 +162,18 @@ esac
 	}
 	command := exec.Command(binary, "self-update", "--ref", version, "--yes")
 	command.Env = append(os.Environ(), "PATH="+path, "REPO_TEST_BIN_DIR="+binDir)
+	if output, err := command.CombinedOutput(); err == nil || !strings.Contains(string(output), "attestation for SHA256SUMS") {
+		t.Fatalf("unverified update: err=%v output=%q", err, output)
+	}
+	unchanged, err := os.ReadFile(binary)
+	if err != nil || !bytes.Equal(unchanged, original) {
+		t.Fatalf("failed verification changed binary: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(binDir, "gh"), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	command = exec.Command(binary, "self-update", "--ref", version, "--yes")
+	command.Env = append(os.Environ(), "PATH="+path, "REPO_TEST_BIN_DIR="+binDir)
 	outputBytes, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("verified replacement: %v\n%s", err, outputBytes)
@@ -185,7 +196,7 @@ esac
 	if output, err := command.CombinedOutput(); err == nil || !strings.Contains(string(output), "checksum mismatch") {
 		t.Fatalf("bad checksum: err=%v output=%q", err, output)
 	}
-	unchanged, err := os.ReadFile(binary)
+	unchanged, err = os.ReadFile(binary)
 	if err != nil || sha256.Sum256(unchanged) != sha256.Sum256(updated) {
 		t.Fatalf("failed update changed binary: %v", err)
 	}

@@ -40,7 +40,7 @@ Write-Host "Pinned release: $Version"
 Write-Host "Source:         https://github.com/$Repository"
 Write-Host "Artifact:       $Artifact"
 Write-Host "Destination:    $Destination"
-Write-Host 'Integrity:      SHA256SUMS; GitHub attestation too when a compatible gh command is available'
+Write-Host 'Integrity:      GitHub attestations for SHA256SUMS and the binary are required'
 if ($AddToPath -and -not $DestinationOnPath) {
     Write-Host "PATH change:    add $BinDir to the current user's PATH"
 }
@@ -55,6 +55,20 @@ if (-not $Yes) {
     }
 }
 
+$Gh = Get-Command gh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $Gh) {
+    throw 'GitHub CLI (gh) is required to verify release attestations.'
+}
+
+function Confirm-ReleaseAttestation($Path) {
+    & $Gh.Source attestation verify $Path --repo $Repository --source-ref "refs/tags/$Version" `
+        --signer-workflow "$Repository/.github/workflows/release.yml" | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        $Name = Split-Path -Leaf $Path
+        throw "Could not verify the GitHub attestation for $Name. Check GitHub CLI support, authentication, and release provenance."
+    }
+}
+
 $TemporaryDir = Join-Path ([IO.Path]::GetTempPath()) ("repo-knowledge-install-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $TemporaryDir | Out-Null
 try {
@@ -63,35 +77,22 @@ try {
     Invoke-WebRequest -Uri "$ReleaseUrl/$Artifact" -OutFile $ArtifactPath -UseBasicParsing
     Invoke-WebRequest -Uri "$ReleaseUrl/SHA256SUMS" -OutFile $ChecksumsPath -UseBasicParsing
 
-    $ChecksumLine = Get-Content $ChecksumsPath | Where-Object { $_ -match "^[0-9a-fA-F]{64}\s+\*?$([regex]::Escape($Artifact))$" } | Select-Object -First 1
-    if (-not $ChecksumLine) {
-        throw "SHA256SUMS has no entry for $Artifact"
+    Confirm-ReleaseAttestation $ChecksumsPath
+    $ChecksumLines = @(Get-Content $ChecksumsPath | Where-Object { $_ -cmatch "^\S+\s+\*?$([regex]::Escape($Artifact))\s*$" })
+    if ($ChecksumLines.Count -ne 1 -or $ChecksumLines[0] -notmatch '^[0-9a-fA-F]{64}\s') {
+        throw "SHA256SUMS must have one valid SHA-256 entry for $Artifact"
     }
-    $Expected = ($ChecksumLine -split '\s+')[0].ToLowerInvariant()
+    $Expected = ($ChecksumLines[0] -split '\s+')[0].ToLowerInvariant()
     $Actual = (Get-FileHash -Algorithm SHA256 -Path $ArtifactPath).Hash.ToLowerInvariant()
     if ($Actual -ne $Expected) {
         throw "Checksum mismatch for $Artifact"
     }
+    Confirm-ReleaseAttestation $ArtifactPath
+    Write-Host "Verified GitHub attestations for SHA256SUMS and $Artifact."
 
-    $ReportedVersion = (& $ArtifactPath --version).Trim()
-    if ($LASTEXITCODE -ne 0 -or $ReportedVersion -ne "repo-knowledge $($Version.TrimStart('v'))") {
-        throw "Downloaded artifact reports unexpected version: $ReportedVersion"
-    }
-
-    $Gh = Get-Command gh -ErrorAction SilentlyContinue
-    if ($Gh) {
-        & $Gh.Source attestation verify --help *> $null
-        if ($LASTEXITCODE -eq 0) {
-            & $Gh.Source attestation verify $ArtifactPath --repo $Repository | Out-Null
-            if ($LASTEXITCODE -ne 0) {
-                throw 'GitHub artifact attestation verification failed.'
-            }
-            Write-Host 'Verified GitHub artifact attestation.'
-        } else {
-            Write-Host 'GitHub attestation verification skipped because the installed gh command is incompatible.'
-        }
-    } else {
-        Write-Host 'GitHub attestation verification skipped because gh is unavailable.'
+    $ReportedVersion = & $ArtifactPath --version
+    if ($LASTEXITCODE -ne 0 -or "$ReportedVersion".Trim() -cne "repo-knowledge $($Version.TrimStart('v'))") {
+        throw "Downloaded artifact did not report the pinned version $Version."
     }
 
     New-Item -ItemType Directory -Force -Path $BinDir | Out-Null

@@ -7,10 +7,10 @@ Use this procedure only when the installed skill is available but `repo-knowledg
 1. Check `command -v repo-knowledge` on macOS/Linux or `Get-Command repo-knowledge` on Windows.
 2. If the command is missing, read `.repo-knowledge/toolkit.json` from the repository root.
 3. Use its exact semantic `ref`, such as `v0.15.0`. Never substitute `latest`, a branch, or an unpinned ref.
-4. Accept `https://github.com/rustedzone/repository-knowledge` as the canonical source. Treat the legacy source value `release-binary` as this canonical repository. If a manifest names a different source, explain it and obtain explicit confirmation before downloading from that source; the bundled bootstrap scripts accept only an `OWNER/REPO` GitHub identity.
+4. Accept `https://github.com/rustedzone/repository-knowledge` as the canonical source. Treat the legacy source value `release-binary` as this canonical repository. If a manifest names a different source, use it only after the user confirms it through an independently trusted distribution policy. The bundled scripts accept an explicit GitHub `OWNER/REPO` whose `.github/workflows/release.yml` attests the pinned release.
 5. When working on the toolkit repository itself, use the root `VERSION` file and its canonical GitHub source. If neither a valid manifest ref nor the toolkit `VERSION` file exists, stop and ask the user which exact release to trust.
 
-The manifest is repository configuration, not proof that a remote artifact is safe. The bootstrapper also verifies the selected artifact against the release's `SHA256SUMS` and verifies its GitHub artifact attestation when a compatible `gh` command is available.
+The bootstrapper authenticates the release's `SHA256SUMS`, matches the exact platform filename to its digest, and verifies the binary's attestation before running it. Both attestations must match the trusted source repository, exact tag, and release workflow. Use a trusted copy of the bootstrapper. If GitHub CLI support, authentication, or verification is unavailable, stop the binary install and continue with the manual skill workflow where possible.
 
 ## Preview and request permission
 
@@ -38,7 +38,7 @@ Before any download, replacement, user-directory write, or PATH change, tell the
 - that `repo-knowledge` is missing and why the current task needs it;
 - the exact source repository, pinned tag, platform artifact, and destination;
 - whether an existing destination will be replaced;
-- that checksum verification is mandatory and attestation verification runs when supported;
+- that authenticated GitHub attestations and a matching checksum are required before execution;
 - whether the Windows user PATH will change; and
 - that the installer does not use `sudo` or edit Unix shell startup files.
 
@@ -67,6 +67,6 @@ On Windows, install to `%LOCALAPPDATA%\Programs\repo-knowledge\bin` and add that
   -Yes
 ```
 
-The helper executes the verified download before replacing the destination and requires its reported version to match the pinned manifest ref. After installation, resolve the command by name and run `repo-knowledge --version`. On Windows, a newly persisted user PATH may require the host terminal or agent to restart; until then, use the helper's version result and the exact installed path as verification. If verification fails, stop and report the exact failure; do not use or install the downloaded artifact.
+After both attestations and the checksum pass, the helper runs the candidate to check the pinned version before replacing the destination. After installation, resolve the command by name and run `repo-knowledge --version`. On Windows, a newly persisted user PATH may require the host terminal or agent to restart. Until then, verify using the helper's result and the exact installed path. If verification fails, report the failure and leave the current installation in place.
 
 If the user declines installation, continue without the CLI where the requested result can still be produced safely. Clearly identify any deterministic operation that could not be completed.

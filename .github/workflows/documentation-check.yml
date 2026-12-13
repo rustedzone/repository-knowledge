@@ -76,12 +76,21 @@ jobs:
             --output "${toolkit_dir}/${adapter_name}" "${release_url}/${adapter_name}"
           curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
             --output "${toolkit_dir}/SHA256SUMS" "${release_url}/SHA256SUMS"
+          verify_attestation() {
+            gh attestation verify "${toolkit_dir}/$1" \
+              --repo "${TOOLKIT_REPOSITORY}" \
+              --source-ref "refs/tags/${TOOLKIT_VERSION}" \
+              --signer-workflow "${TOOLKIT_REPOSITORY}/.github/workflows/release.yml" >/dev/null || {
+                echo "Could not verify the GitHub attestation for $1. Check GitHub CLI support, authentication, and release provenance." >&2
+                exit 2
+              }
+          }
           verify_checksum() {
             local name=$1
             local expected actual
-            expected="$(awk -v name="${name}" '$2 == name { print $1 }' "${toolkit_dir}/SHA256SUMS")"
+            expected="$(awk -v name="${name}" '$2 == name || $2 == "*" name { print tolower($1) }' "${toolkit_dir}/SHA256SUMS")"
             [[ "${expected}" =~ ^[0-9a-fA-F]{64}$ ]] || {
-              echo "SHA256SUMS has no valid entry for ${name}" >&2
+              echo "SHA256SUMS must have one valid SHA-256 entry for ${name}" >&2
               exit 2
             }
             actual="$(sha256sum "${toolkit_dir}/${name}" | awk '{ print $1 }')"
@@ -90,15 +99,16 @@ jobs:
               exit 2
             }
           }
+          verify_attestation SHA256SUMS
           verify_checksum "${binary_name}"
           verify_checksum "${adapter_name}"
+          verify_attestation "${binary_name}"
+          verify_attestation "${adapter_name}"
           chmod 0755 "${toolkit_dir}/${binary_name}" "${toolkit_dir}/${adapter_name}"
           [[ "$("${toolkit_dir}/${binary_name}" --version)" == "repo-knowledge ${TOOLKIT_VERSION#v}" ]] || {
             echo "downloaded binary version does not match ${TOOLKIT_VERSION}" >&2
             exit 2
           }
-          gh attestation verify "${toolkit_dir}/${binary_name}" --repo "${TOOLKIT_REPOSITORY}" >/dev/null
-          gh attestation verify "${toolkit_dir}/${adapter_name}" --repo "${TOOLKIT_REPOSITORY}" >/dev/null
           echo "binary=${toolkit_dir}/${binary_name}" >> "${GITHUB_OUTPUT}"
           echo "adapter=${toolkit_dir}/${adapter_name}" >> "${GITHUB_OUTPUT}"
 
